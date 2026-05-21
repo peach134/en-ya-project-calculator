@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const INITIAL_FORM = {
   sleepTime: '23:40',
@@ -552,6 +552,8 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         <Field label={text.sleepTime}>
           <input
             type="time"
+            name="sleepTime"
+            autoComplete="off"
             aria-label={text.sleepTime}
             value={form.sleepTime}
             onChange={(event) => update('sleepTime', event.target.value)}
@@ -563,6 +565,8 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         <Field label={text.wakeTime}>
           <input
             type="time"
+            name="wakeTime"
+            autoComplete="off"
             aria-label={text.wakeTime}
             value={form.wakeTime}
             onChange={(event) => update('wakeTime', event.target.value)}
@@ -603,6 +607,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         </span>
         <input
           type="checkbox"
+          name="hasWork"
           checked={form.hasWork}
           onChange={(event) => update('hasWork', event.target.checked)}
           className="sr-only"
@@ -625,9 +630,13 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         disabled={isLoading}
         className="group mt-7 flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-cyan-300 px-5 py-4 font-semibold text-slate-950 shadow-glow transition duration-300 hover:-translate-y-0.5 hover:scale-[1.01] hover:bg-cyan-200 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
       >
-        <span className="text-lg transition group-hover:rotate-180">◐</span>
+        <span className="text-lg transition group-hover:rotate-180" aria-hidden="true">
+          ◐
+        </span>
         {isLoading ? text.submitLoading : isDirty ? text.recalculate : text.submit}
-        <span className="transition group-hover:translate-x-1">→</span>
+        <span className="transition group-hover:translate-x-1" aria-hidden="true">
+          →
+        </span>
       </button>
     </form>
   );
@@ -699,7 +708,7 @@ function ResultDashboard({ result, text, units, modeText, isDirty }) {
   ];
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5" aria-live="polite">
       <div className={`glass-panel overflow-hidden p-5 sm:p-6 lg:p-7 ${survivalTone.shadow}`}>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -714,7 +723,7 @@ function ResultDashboard({ result, text, units, modeText, isDirty }) {
                 </span>
               )}
             </div>
-            <h2 className="mt-3 text-3xl font-semibold text-white sm:text-4xl">{text.status[result.statusKey]}</h2>
+            <h2 className="mt-3 text-balance text-3xl font-semibold text-white sm:text-4xl">{text.status[result.statusKey]}</h2>
             <p className="mt-3 max-w-xl text-slate-300">{text.microcopy[result.microcopyKey]}</p>
           </div>
           <EnergyBattery value={result.energy} label={text.energyBattery} />
@@ -871,13 +880,13 @@ function AiVerdict({ result, text, verdicts, units }) {
         </div>
       </div>
 
-      <div className="relative mt-5 rounded-2xl border border-white/10 bg-slate-950/[0.42] p-4">
+      <div className="relative mt-5 rounded-2xl border border-white/10 bg-slate-950/[0.42] p-4" aria-live="polite">
         <div className="mb-4 flex items-center gap-3 text-sm text-slate-300">
           <span className={`h-2.5 w-2.5 rounded-full ${isReady ? tone.bg : 'bg-cyan-300'} animate-pulseSoft`} />
           {systemMessage}
         </div>
         <p className="min-h-[5.25rem] leading-7 text-slate-200">
-          {isReady ? typedText : <span className="inline-block h-3 w-44 animate-pulse rounded-full bg-white/10" />}
+          {isReady ? typedText : <span className="inline-block h-3 w-44 animate-pulse rounded-full bg-white/10" aria-hidden="true" />}
           {isReady && typedText.length < fullText.length && <span className="ml-0.5 inline-block h-5 w-2 translate-y-1 bg-cyan-200" />}
         </p>
       </div>
@@ -905,7 +914,7 @@ function MiniPill({ label, value }) {
 
 function LoadingOverlay({ text }) {
   return (
-    <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/[0.72] px-6 backdrop-blur-md">
+    <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/[0.72] px-6 backdrop-blur-md" role="status" aria-live="polite">
       <div className="w-full max-w-sm rounded-3xl border border-white/[0.12] bg-white/10 p-6 text-center shadow-glow">
         <div className="mx-auto h-16 w-16 rounded-full border-4 border-cyan-300/20 border-t-cyan-200 animate-spin" />
         <h2 className="mt-5 text-xl font-semibold text-white">{text.title}</h2>
@@ -924,6 +933,7 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [result, setResult] = useState(() => calculateSleep(INITIAL_FORM, 'normal'));
   const [isLoading, setIsLoading] = useState(false);
+  const calculationTimerRef = useRef();
   const t = translations[language];
 
   const currentInputSignature = useMemo(() => getInputSignature(form, studentMode), [form, studentMode]);
@@ -932,13 +942,16 @@ export default function App() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    window.clearTimeout(calculationTimerRef.current);
     setIsLoading(true);
 
-    window.setTimeout(() => {
+    calculationTimerRef.current = window.setTimeout(() => {
       setResult(calculateSleep(form, studentMode));
       setIsLoading(false);
     }, 820);
   };
+
+  useEffect(() => () => window.clearTimeout(calculationTimerRef.current), []);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
@@ -952,10 +965,10 @@ export default function App() {
         <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="eyebrow">{t.meta.product}</p>
-            <h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-normal text-white sm:text-5xl lg:text-6xl">
+            <h1 className="mt-3 max-w-3xl text-balance text-4xl font-semibold tracking-normal text-white sm:text-5xl lg:text-6xl">
               {t.meta.title}
             </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
+            <p className="mt-4 max-w-2xl text-pretty text-base leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 sm:justify-end">
