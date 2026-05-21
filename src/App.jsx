@@ -96,18 +96,23 @@ const translations = {
     status: {
       alive: 'Ты ещё жив',
       coffee: 'Держишься на кофе',
+      noCoffee: 'На чистой силе воли',
       resignation: 'Организм подал заявление на увольнение',
       experiment: 'Ты не студент, ты эксперимент',
     },
     microcopy: {
       alive: 'Есть шанс закрыть день без драматичного взгляда в потолок.',
       coffee: 'Работает режим экономии энергии. Не делай резких планов после третьей пары.',
+      noCoffee: 'Кофе не подключался, так что сегодня выживание держится на сне, характере и расписании.',
       resignation: 'Кофе держит фасад, но фундамент просит академический отпуск.',
+      resignationNoCoffee: 'Фундамент просит академический отпуск, а кофе даже не вышел на смену.',
       experiment: 'Система фиксирует героизм, но рекомендует лечь раньше, чем начнётся следующая серия жизни.',
     },
     verdicts: {
       positive: 'AI считает день контролируемым: сон почти победил расписание, кофе выполняет роль ассистента, а не костыля.',
+      positiveNoCoffee: 'AI считает день контролируемым: сон почти победил расписание, а организм справляется без кофейной поддержки.',
       medium: 'AI видит средний риск: пары переживаемы, но мозг может уйти в автономный режим ближе к вечеру.',
+      mediumNoCoffee: 'AI видит средний риск: пары переживаемы, но без кофе мозг может раньше попросить режим тишины.',
       critical: 'AI зафиксировал критичный сценарий: организм делает вид, что всё нормально, но внутренние графики уже красные.',
     },
     ai: {
@@ -122,6 +127,7 @@ const translations = {
       classes: 'Пары',
       helped: 'помог',
       trying: 'старается',
+      noCoffee: 'не пил',
       risky: 'опасно',
       tolerable: 'терпимо',
     },
@@ -222,18 +228,23 @@ const translations = {
     status: {
       alive: 'Still alive',
       coffee: 'Powered by coffee',
+      noCoffee: 'Running on pure willpower',
       resignation: 'Your body filed a resignation letter',
       experiment: 'You are not a student, you are an experiment',
     },
     microcopy: {
       alive: 'There is a real chance to close the day without staring dramatically at the ceiling.',
       coffee: 'Energy-saving mode is active. Avoid bold plans after the third class.',
+      noCoffee: 'Coffee did not join the shift, so survival is running on sleep, character, and the schedule.',
       resignation: 'Coffee is holding the facade, but the foundation is asking for academic leave.',
+      resignationNoCoffee: 'The foundation is asking for academic leave, and coffee did not even clock in.',
       experiment: 'The system recognizes heroism, but recommends sleeping before the next episode of life starts.',
     },
     verdicts: {
       positive: 'AI sees a controlled day: sleep almost beat the schedule, and coffee is an assistant, not a crutch.',
+      positiveNoCoffee: 'AI sees a controlled day: sleep almost beat the schedule, and the body is coping without coffee support.',
       medium: 'AI detects medium risk: classes are survivable, but the brain may switch to autonomous mode by evening.',
+      mediumNoCoffee: 'AI detects medium risk: classes are survivable, but without coffee the brain may ask for quiet mode earlier.',
       critical: 'AI detected a critical scenario: the body pretends everything is fine, while the internal charts are already red.',
     },
     ai: {
@@ -248,6 +259,7 @@ const translations = {
       classes: 'Classes',
       helped: 'helped',
       trying: 'trying',
+      noCoffee: 'none',
       risky: 'risky',
       tolerable: 'tolerable',
     },
@@ -371,7 +383,7 @@ const getTone = (value, inverted = false) => {
   };
 };
 
-const getResultKeys = (survival) => {
+const getResultKeys = (survival, coffeeCount) => {
   if (survival < 28) {
     return {
       statusKey: 'experiment',
@@ -383,23 +395,23 @@ const getResultKeys = (survival) => {
   if (survival < 45) {
     return {
       statusKey: 'resignation',
-      microcopyKey: 'resignation',
+      microcopyKey: coffeeCount > 0 ? 'resignation' : 'resignationNoCoffee',
       verdictKey: 'critical',
     };
   }
 
   if (survival < 68) {
     return {
-      statusKey: 'coffee',
-      microcopyKey: 'coffee',
-      verdictKey: 'medium',
+      statusKey: coffeeCount > 0 ? 'coffee' : 'noCoffee',
+      microcopyKey: coffeeCount > 0 ? 'coffee' : 'noCoffee',
+      verdictKey: coffeeCount > 0 ? 'medium' : 'mediumNoCoffee',
     };
   }
 
   return {
     statusKey: 'alive',
     microcopyKey: 'alive',
-    verdictKey: 'positive',
+    verdictKey: coffeeCount > 0 ? 'positive' : 'positiveNoCoffee',
   };
 };
 
@@ -416,7 +428,8 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
   const sleepHours = sleepMinutes / 60;
   const sleepScore = clamp((sleepHours / 8) * 100);
   const classLoad = Number(classes) * 7.5 * modifier.classPenalty;
-  const coffeeBoost = Math.min(Number(coffee) * 8 * modifier.coffeeBoost, 38);
+  const coffeeCount = Number(coffee);
+  const coffeeBoost = Math.min(coffeeCount * 8 * modifier.coffeeBoost, 38);
   const workPenalty = hasWork ? 18 : 0;
 
   const energy = clamp(
@@ -438,13 +451,14 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
     id: `${Date.now()}-${studentMode}-${sleepTime}-${wakeTime}-${classes}-${coffee}-${hasWork}`,
     mode: studentMode,
     inputSignature: getInputSignature({ sleepTime, wakeTime, classes, coffee, hasWork }, studentMode),
+    coffeeCount,
     sleepMinutes,
     sleepHours,
     energy: Math.round(energy),
     fatigue: Math.round(fatigue),
     sleepChance: Math.round(sleepChance),
     survival: roundedSurvival,
-    ...getResultKeys(roundedSurvival),
+    ...getResultKeys(roundedSurvival, coffeeCount),
   };
 };
 
@@ -870,7 +884,10 @@ function AiVerdict({ result, text, verdicts, units }) {
 
       <div className="relative mt-5 grid gap-3 sm:grid-cols-3">
         <MiniPill label={text.sleep} value={formatDuration(result.sleepMinutes, units)} />
-        <MiniPill label={text.coffee} value={result.energy > 70 ? text.helped : text.trying} />
+        <MiniPill
+          label={text.coffee}
+          value={result.coffeeCount === 0 ? text.noCoffee : result.energy > 70 ? text.helped : text.trying}
+        />
         <MiniPill label={text.classes} value={result.sleepChance > 65 ? text.risky : text.tolerable} />
       </div>
     </aside>
