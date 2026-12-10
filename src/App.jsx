@@ -1,17 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AmbientLights, LanguageSwitch } from './interaction.jsx';
 import { getAdvice } from './advice.js';
-
-const INITIAL_FORM = {
-  sleepTime: '23:40',
-  wakeTime: '07:10',
-  classes: 4,
-  coffee: 2,
-  hasWork: false,
-};
-
-const STUDENT_MODES = ['normal', 'session', 'deadline', 'discordNight'];
+import { COUNT_LIMITS, STUDENT_MODES, readSession, saveSession } from './session.js';
 
 const translations = {
   ru: {
@@ -410,9 +400,9 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
 
 function ModeSelector({ mode, onChange, labels }) {
   return (
-    <section className="glass-panel mode-panel mb-5 p-4 sm:p-5">
+    <section className="glass-panel mode-panel mb-5 p-4 sm:p-5" data-locale-position>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <p className="eyebrow">{labels.eyebrow}</p>
+        <p className="eyebrow" data-locale-copy>{labels.eyebrow}</p>
         <div className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_22px_rgba(103,232,249,0.85)]" />
       </div>
       <div className="student-mode-grid grid gap-2 sm:gap-3" role="group" aria-label={labels.eyebrow}>
@@ -434,7 +424,7 @@ function ModeSelector({ mode, onChange, labels }) {
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-semibold text-white">{modeText.label}</div>
+                  <div className="font-semibold text-white" data-locale-copy>{modeText.label}</div>
                 </div>
                 <span
                   className={`mt-1 h-2.5 w-2.5 rounded-full transition ${
@@ -455,8 +445,8 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
   const update = (field, value) => onChange({ ...form, [field]: value });
 
   return (
-    <form onSubmit={onSubmit} className="glass-panel sleep-form p-5 sm:p-6 lg:p-7">
-      <div className="mb-7">
+    <form onSubmit={onSubmit} className="glass-panel sleep-form p-5 sm:p-6 lg:p-7" data-locale-position>
+      <div className="mb-7" data-locale-copy>
         <p className="eyebrow">{text.eyebrow}</p>
         <h2 className="mt-2 text-2xl font-semibold text-white">{text.title}</h2>
       </div>
@@ -492,7 +482,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
           <Stepper
             value={form.classes}
             min={0}
-            max={9}
+            max={COUNT_LIMITS.classes}
             onChange={(value) => update('classes', value)}
             label={text.classes}
             labels={text.controls}
@@ -503,7 +493,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
           <Stepper
             value={form.coffee}
             min={0}
-            max={10}
+            max={COUNT_LIMITS.coffee}
             onChange={(value) => update('coffee', value)}
             label={text.coffee}
             labels={text.controls}
@@ -608,10 +598,10 @@ function ResultDashboard({ result, text, units, modeText, language, isDirty }) {
 
   return (
     <section className="results-panel space-y-5">
-      <div className={`glass-panel overflow-hidden p-5 sm:p-6 lg:p-7 ${survivalTone.shadow}`}>
+      <div className={`glass-panel overflow-hidden p-5 sm:p-6 lg:p-7 ${survivalTone.shadow}`} data-locale-position>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
           <div className="min-w-0">
-            <div className="result-meta">
+            <div className="result-meta" data-locale-copy>
               <div className="result-meta-top">
                 <p className="eyebrow">{text.eyebrow}</p>
                 <span className="result-pending" data-visible={isDirty} aria-hidden={!isDirty}>
@@ -621,7 +611,7 @@ function ResultDashboard({ result, text, units, modeText, language, isDirty }) {
               </div>
               <p className="result-mode"><span>{text.activeMode}</span><strong>{modeText.label}</strong></p>
             </div>
-            <h2 className="mt-3 text-balance text-3xl font-semibold text-white sm:text-4xl">{text.status[result.statusKey]}</h2>
+            <h2 className="mt-3 text-balance text-3xl font-semibold text-white sm:text-4xl" data-locale-copy>{text.status[result.statusKey]}</h2>
             <p className="mt-3 max-w-xl text-slate-300">{text.microcopy[result.microcopyKey]}</p>
           </div>
           <EnergyBattery value={result.energy} label={text.energyBattery} />
@@ -651,7 +641,7 @@ function ResultDashboard({ result, text, units, modeText, language, isDirty }) {
         </div>
       </div>
 
-      <div className="result-metrics grid gap-4 sm:grid-cols-2">
+      <div className="result-metrics grid gap-4 sm:grid-cols-2" data-locale-position>
         {metrics.map((metric) => (
           <MetricBar key={metric.label} {...metric} />
         ))}
@@ -726,11 +716,13 @@ function AiVerdict({ result, text, language }) {
   const advice = getAdvice(result, language);
   const first = `${advice.sleep} ${advice.schedule.join(' ')}`;
   const second = `${advice.coffee} ${advice.plan}`;
-  const [reveal, setReveal] = useState({ id: null, progress: -1 });
+  const initialId = useRef(result.id);
+  const [reveal, setReveal] = useState({ id: result.id, progress: 1 });
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     const id = result.id;
+    if (id === initialId.current) return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setReveal({ id, progress: 1 });
       return undefined;
@@ -753,7 +745,7 @@ function AiVerdict({ result, text, language }) {
   const writingFirst = progress >= 0 && !isReady && visibleLength < first.length;
 
   return (
-    <aside className={`ai-panel glass-panel relative overflow-hidden p-5 sm:p-6 ${tone.shadow}`}>
+    <aside className={`ai-panel glass-panel relative overflow-hidden p-5 sm:p-6 ${tone.shadow}`} data-locale-position>
       <div className="relative flex items-center gap-3">
         <div className="advice-avatar" aria-hidden="true">
           AI
@@ -801,57 +793,32 @@ function LoadingOverlay({ text, visible }) {
 }
 
 export default function App() {
-  const [language, setLanguage] = useState('ru');
-  const [isSwitchingLanguage, setIsSwitchingLanguage] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState('ru');
-  const requestedLanguage = useRef('ru');
-  const languageTransition = useRef(null);
-  const languageTimerRef = useRef();
-  const [studentMode, setStudentMode] = useState('normal');
-  const [form, setForm] = useState(INITIAL_FORM);
-  const [result, setResult] = useState(() => calculateSleep(INITIAL_FORM, 'normal'));
+  const [initialSession] = useState(readSession);
+  const [language, setLanguage] = useState(initialSession.language);
+  const [studentMode, setStudentMode] = useState(initialSession.studentMode);
+  const [form, setForm] = useState(initialSession.form);
+  const [calculation, setCalculation] = useState(initialSession.calculation);
   const [isLoading, setIsLoading] = useState(false);
   const calculationTimerRef = useRef();
+  const page = useRef(null);
+  const previousPositions = useRef(null);
+  const localeAnimations = useRef([]);
   const t = translations[language];
 
+  const result = useMemo(() => calculateSleep(calculation.form, calculation.mode), [calculation]);
   const currentInputSignature = useMemo(() => getInputSignature(form, studentMode), [form, studentMode]);
   const isDirty = currentInputSignature !== result.inputSignature;
   const ambientTone = useMemo(() => getTone(result.survival).name, [result.survival]);
 
   const changeLanguage = (nextLanguage) => {
-    if (nextLanguage === requestedLanguage.current) return;
-    requestedLanguage.current = nextLanguage;
-    setSelectedLanguage(nextLanguage);
-    window.clearTimeout(languageTimerRef.current);
-    languageTransition.current?.skipTransition();
+    if (language === nextLanguage) return;
+    const motionEnabled = typeof page.current.animate === 'function'
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (nextLanguage === language || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setLanguage(nextLanguage);
-      setIsSwitchingLanguage(false);
-      return;
-    }
-
-    if (typeof document.startViewTransition === 'function') {
-      const root = document.documentElement;
-      root.dataset.languageTransition = 'true';
-      const transition = document.startViewTransition(() => {
-        if (requestedLanguage.current === nextLanguage) flushSync(() => setLanguage(nextLanguage));
-      });
-      languageTransition.current = transition;
-      const clearTransition = () => {
-        if (languageTransition.current !== transition) return;
-        delete root.dataset.languageTransition;
-        languageTransition.current = null;
-      };
-      transition.finished.then(clearTransition, clearTransition);
-      return;
-    }
-
-    setIsSwitchingLanguage(true);
-    languageTimerRef.current = window.setTimeout(() => {
-      setLanguage(nextLanguage);
-      setIsSwitchingLanguage(false);
-    }, 125);
+    previousPositions.current = motionEnabled
+      ? [...page.current.querySelectorAll('[data-locale-position]')].map((element) => [element, element.getBoundingClientRect().top])
+      : null;
+    setLanguage(nextLanguage);
   };
 
   const handleSubmit = (event) => {
@@ -861,24 +828,47 @@ export default function App() {
     setIsLoading(true);
 
     calculationTimerRef.current = window.setTimeout(() => {
-      setResult(calculateSleep(form, studentMode));
+      setCalculation({ form, mode: studentMode });
       setIsLoading(false);
     }, 820);
   };
 
   useEffect(() => () => {
     window.clearTimeout(calculationTimerRef.current);
-    window.clearTimeout(languageTimerRef.current);
-    languageTransition.current?.skipTransition();
+    localeAnimations.current.forEach((animation) => animation.cancel());
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = language;
     document.title = t.meta.title;
+    localeAnimations.current.forEach((animation) => animation.cancel());
+    localeAnimations.current = [];
+
+    const positions = previousPositions.current;
+    previousPositions.current = null;
+    if (!positions) return;
+
+    const timing = { duration: 255, easing: 'cubic-bezier(0.2, 0.75, 0.25, 1)' };
+    const offsets = positions.map(([element, top]) => [element, top - element.getBoundingClientRect().top]);
+    offsets.forEach(([element, offset]) => {
+      if (Math.abs(offset) < 1) return;
+      localeAnimations.current.push(element.animate([
+        { transform: `translateY(${offset}px)` },
+        { transform: 'translateY(0)' },
+      ], timing));
+    });
+
+    page.current.querySelectorAll('[data-locale-copy]').forEach((element) => {
+      localeAnimations.current.push(element.animate([{ opacity: 0.78 }, { opacity: 1 }], timing));
+    });
   }, [language, t.meta.title]);
 
+  useLayoutEffect(() => {
+    saveSession({ language, studentMode, form, calculation });
+  }, [language, studentMode, form, calculation]);
+
   return (
-    <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+    <main ref={page} className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
       <AmbientLights tone={ambientTone} />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -888,9 +878,9 @@ export default function App() {
               <span className="sleep-wordmark-icon" aria-hidden="true" />
               Sleep Student
             </div>
-            <LanguageSwitch language={language} selectedLanguage={selectedLanguage} onChange={changeLanguage} labels={t.meta} />
+            <LanguageSwitch language={language} onChange={changeLanguage} labels={t.meta} />
           </div>
-          <div className="locale-content locale-heading" data-switching={isSwitchingLanguage}>
+          <div data-locale-copy>
             <h1 className="sleep-heading">
               <span>{t.meta.titleLead}</span>{' '}
               <span className="sleep-heading-accent">{t.meta.titleDetail}</span>
@@ -899,7 +889,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="locale-content grid flex-1 gap-5 lg:grid-cols-[0.86fr_1.14fr] lg:items-start" data-switching={isSwitchingLanguage}>
+        <div className="grid flex-1 gap-5 lg:grid-cols-[0.86fr_1.14fr] lg:items-start">
           <div>
             <ModeSelector mode={studentMode} onChange={setStudentMode} labels={t.modes} />
             <SleepForm

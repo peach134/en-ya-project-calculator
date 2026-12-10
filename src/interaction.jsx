@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 const languages = ['ru', 'en'];
 
-export function LanguageSwitch({ language, selectedLanguage, onChange, labels }) {
+export function LanguageSwitch({ language, onChange, labels }) {
   const marker = useRef(null);
   const pointer = useRef(null);
   const suppressClick = useRef(false);
@@ -18,7 +18,7 @@ export function LanguageSwitch({ language, selectedLanguage, onChange, labels })
       startX: event.clientX,
       startY: event.clientY,
       width,
-      base: selectedLanguage === 'en' ? width : 0,
+      base: language === 'en' ? width : 0,
       axis: null,
     };
     button.setPointerCapture(event.pointerId);
@@ -69,7 +69,7 @@ export function LanguageSwitch({ language, selectedLanguage, onChange, labels })
       <span
         ref={marker}
         className="language-switch-marker"
-        data-language={selectedLanguage}
+        data-language={language}
         style={offset === null ? undefined : { transform: `translateX(${offset}px)` }}
         aria-hidden="true"
       />
@@ -79,7 +79,7 @@ export function LanguageSwitch({ language, selectedLanguage, onChange, labels })
           type="button"
           onClick={() => onChange(item)}
           aria-pressed={language === item}
-          data-selected={selectedLanguage === item}
+          data-selected={language === item}
         >
           {item.toUpperCase()}
         </button>

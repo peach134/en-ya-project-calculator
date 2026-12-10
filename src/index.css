@@ -7,7 +7,7 @@
   src: url('./fonts/unbounded-latin.woff2') format('woff2');
   font-style: normal;
   font-weight: 600;
-  font-display: swap;
+  font-display: block;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F;
 }
 
@@ -16,7 +16,7 @@
   src: url('./fonts/unbounded-cyrillic.woff2') format('woff2');
   font-style: normal;
   font-weight: 600;
-  font-display: swap;
+  font-display: block;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
@@ -127,6 +127,16 @@ body {
   display: block;
 }
 
+html[data-display-font='loading'] .sleep-heading,
+html[data-display-font='loading'] .sleep-wordmark {
+  visibility: hidden;
+}
+
+html[data-display-font='fallback'] .sleep-heading,
+html[data-display-font='fallback'] .sleep-wordmark {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
 .sleep-heading-accent {
   color: #8de7e9;
 }
@@ -184,30 +194,6 @@ body {
 .language-switch[data-dragging='true'] button {
   cursor: grabbing;
 }
-
-.locale-content {
-  transition: opacity 220ms ease-out;
-}
-
-.locale-content[data-switching='true'] {
-  opacity: 0.54;
-  transition-duration: 125ms;
-}
-
-html[data-language-transition] .locale-heading { view-transition-name: locale-heading; }
-html[data-language-transition] .mode-panel { view-transition-name: locale-modes; }
-html[data-language-transition] .sleep-form { view-transition-name: locale-form; }
-html[data-language-transition] .results-panel { view-transition-name: locale-results; }
-
-::view-transition { pointer-events: none; }
-
-::view-transition-group(*) {
-  animation-duration: 290ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-::view-transition-old(root) { animation: none; opacity: 0; }
-::view-transition-new(root) { animation: none; }
 
 .result-meta {
   display: grid;
