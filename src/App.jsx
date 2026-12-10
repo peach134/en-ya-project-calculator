@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { AmbientLights, LanguageSwitch } from './interaction.jsx';
+import { getAdvice } from './advice.js';
 
 const INITIAL_FORM = {
   sleepTime: '23:40',
@@ -8,132 +11,103 @@ const INITIAL_FORM = {
   hasWork: false,
 };
 
-const LANGUAGES = ['ru', 'en'];
 const STUDENT_MODES = ['normal', 'session', 'deadline', 'discordNight'];
 
 const translations = {
   ru: {
     meta: {
-      product: 'digital-артефакт · student sleep culture',
       title: 'Калькулятор сна студента',
-      subtitle: 'Интерактивный фрагмент проекта про пары, дедлайны, усталость и цифровые ночи студентов.',
-      live: 'sleep culture analytics',
+      titleLead: 'Калькулятор',
+      titleDetail: 'сна студента',
+      subtitle: 'Прикинь, как сон, пары и кофе повлияют на запас сил сегодня.',
       language: 'Язык',
     },
     form: {
-      eyebrow: 'входные данные',
+      eyebrow: 'сон и расписание',
       title: 'Как прошла ночь?',
-      version: 'v1.1',
-      sleepTime: 'Лёг спать',
+      sleepTime: 'Когда лёг спать',
       wakeTime: 'Подъём',
       classes: 'Количество пар',
-      coffee: 'Кофе',
-      classesSuffix: 'пар',
-      coffeeSuffix: 'шт',
+      coffee: 'Чашки кофе',
       workTitle: 'Сегодня есть работа',
-      workHint: 'Подработка добавляет режим “держимся красиво”.',
+      workHint: 'Смена добавляет нагрузку в расчёте.',
       submit: 'Рассчитать состояние',
       recalculate: 'Пересчитать состояние',
-      submitLoading: 'Считаем шансы на выживание',
+      submitLoading: 'Считаем…',
     },
     modes: {
-      eyebrow: 'режим студента',
+      eyebrow: 'режим дня',
       normal: {
         label: 'Обычный',
-        short: 'Баланс',
-        description: 'Базовая формула без драматизации.',
+        description: 'Обычный день с учёбой.',
       },
       session: {
         label: 'Сессия',
-        short: 'Экзамены',
-        description: 'Пары давят сильнее, усталость копится быстрее.',
+        description: 'Учёба сильнее влияет на усталость.',
       },
       deadline: {
         label: 'Дедлайн',
-        short: 'Кофе-буст',
-        description: 'Кофе помогает ярче, но нервная система помнит всё.',
+        description: 'В расчёте выше нагрузка и сильнее эффект кофе.',
       },
       discordNight: {
-        label: 'После ночи в Discord',
-        short: 'Минус сон',
-        description: 'Базовая усталость выше, индекс выживания проседает.',
+        label: 'Ночь в Discord',
+        description: 'После позднего созвона расчёт учитывает больше усталости.',
       },
     },
     results: {
       eyebrow: 'результат',
       sleep: 'Сон',
-      stateColor: 'Цвет состояния',
-      index: 'Индекс',
-      animatedScale: 'Анимированная шкала состояния',
-      activeMode: 'Активный режим',
-      pending: 'есть несчитанные изменения',
-      energyBattery: 'Батарея энергии',
+      stateColor: 'Оценка дня',
+      scale: 'Ресурс на день',
+      activeMode: 'Режим расчёта',
+      pending: 'Данные изменились',
+      energyBattery: 'Запас энергии',
       metrics: {
         energy: {
           label: 'Энергия',
-          hint: 'готовность говорить на паре человеческими словами',
+          hint: 'примерный запас сил',
         },
         fatigue: {
           label: 'Усталость',
-          hint: 'чем выше, тем ближе режим автопилота',
+          hint: 'с учётом сна и нагрузки',
         },
         sleepChance: {
-          label: 'Шанс уснуть',
-          hint: 'вероятность кивнуть конспекту',
-        },
-        survival: {
-          label: 'Выживание',
-          hint: 'общий индекс студенческой устойчивости',
+          label: 'Сонливость',
+          hint: 'насколько может клонить в сон',
         },
       },
       tones: {
-        green: 'зелёный',
-        yellow: 'жёлтый',
-        orange: 'оранжевый',
-        red: 'красный',
+        green: 'Лёгкий',
+        yellow: 'Умеренный',
+        orange: 'Тяжёлый',
+        red: 'Очень тяжёлый',
       },
     },
     status: {
-      alive: 'Ты ещё жив',
-      coffee: 'Держишься на кофе',
-      noCoffee: 'На чистой силе воли',
-      resignation: 'Организм подал заявление на увольнение',
-      experiment: 'Ты не студент, ты эксперимент',
+      alive: 'Сил на день должно хватить',
+      coffee: 'Лучше сбавить темп',
+      noCoffee: 'День потребует усилий',
+      resignation: 'Запас сил на исходе',
+      experiment: 'Пора в режим энергосбережения',
     },
     microcopy: {
-      alive: 'Есть шанс закрыть день без драматичного взгляда в потолок.',
-      coffee: 'Работает режим экономии энергии. Не делай резких планов после третьей пары.',
-      noCoffee: 'Кофе не подключался, так что сегодня выживание держится на сне, характере и расписании.',
-      resignation: 'Кофе держит фасад, но фундамент просит академический отпуск.',
-      resignationNoCoffee: 'Фундамент просит академический отпуск, а кофе даже не вышел на смену.',
-      experiment: 'Система фиксирует героизм, но рекомендует лечь раньше, чем начнётся следующая серия жизни.',
-    },
-    verdicts: {
-      positive: 'AI считает день контролируемым: сон почти победил расписание, кофе выполняет роль ассистента, а не костыля.',
-      positiveNoCoffee: 'AI считает день контролируемым: сон почти победил расписание, а организм справляется без кофейной поддержки.',
-      medium: 'AI видит средний риск: пары переживаемы, но мозг может уйти в автономный режим ближе к вечеру.',
-      mediumNoCoffee: 'AI видит средний риск: пары переживаемы, но без кофе мозг может раньше попросить режим тишины.',
-      critical: 'AI зафиксировал критичный сценарий: организм делает вид, что всё нормально, но внутренние графики уже красные.',
+      alive: 'По расчёту у тебя есть запас на обычные дела.',
+      coffee: 'Даже с учётом кофе лучше оставить в расписании паузу.',
+      noCoffee: 'Оставь время на перерыв, особенно если день затянется.',
+      resignation: 'По расчёту нагрузка высокая даже с учётом кофе.',
+      resignationNoCoffee: 'По расчёту нагрузка высокая. Начни с самого необходимого.',
+      experiment: 'Оставь обязательное, а остальное по возможности перенеси.',
     },
     ai: {
-      eyebrow: 'ai-вердикт',
-      title: 'Панель AI-ассистента',
-      subtitle: 'Диагноз без медицинской ответственности',
-      analyzing: 'Анализируем паттерны сна...',
-      survival: 'Рассчитываем индекс выживания студента...',
-      ready: 'Вердикт готов',
-      sleep: 'Сон',
-      coffee: 'Кофе',
-      classes: 'Пары',
-      helped: 'помог',
-      trying: 'старается',
-      noCoffee: 'не пил',
-      risky: 'опасно',
-      tolerable: 'терпимо',
+      title: 'Советы на сегодня',
+      subtitle: 'Подобраны по твоим ответам',
+      analyzing: 'Обдумываю…',
+      writing: 'Пишу советы…',
+      ready: 'Советы готовы',
     },
     loading: {
-      title: 'AI считает недосып',
-      subtitle: 'Сверяем кофе, пары и волю к жизни.',
+      title: 'Считаем результат',
+      subtitle: 'Учитываем сон и нагрузку на сегодня.',
     },
     units: {
       hour: 'ч',
@@ -146,126 +120,98 @@ const translations = {
   },
   en: {
     meta: {
-      product: 'digital artifact · student sleep culture',
       title: 'Student Sleep Calculator',
-      subtitle: 'An interactive piece of the project about classes, deadlines, fatigue, and students’ digital nights.',
-      live: 'sleep culture analytics',
+      titleLead: 'Student Sleep',
+      titleDetail: 'Calculator',
+      subtitle: 'Estimate how sleep, classes and coffee might affect your energy today.',
       language: 'Language',
     },
     form: {
-      eyebrow: 'input data',
-      title: 'How was the night?',
-      version: 'v1.1',
-      sleepTime: 'Went to sleep',
+      eyebrow: 'sleep and schedule',
+      title: 'How did you sleep?',
+      sleepTime: 'Bedtime',
       wakeTime: 'Wake-up time',
       classes: 'Classes today',
-      coffee: 'Coffee',
-      classesSuffix: 'cls',
-      coffeeSuffix: 'cups',
+      coffee: 'Cups of coffee',
       workTitle: 'Work shift today',
-      workHint: 'A side job adds the “holding it together” mode.',
-      submit: 'Calculate status',
-      recalculate: 'Recalculate status',
-      submitLoading: 'Calculating survival odds',
+      workHint: 'A shift adds to the day’s workload.',
+      submit: 'Calculate',
+      recalculate: 'Recalculate',
+      submitLoading: 'Calculating…',
     },
     modes: {
-      eyebrow: 'student mode',
+      eyebrow: 'day mode',
       normal: {
         label: 'Normal',
-        short: 'Balanced',
-        description: 'Baseline formula with no extra drama.',
+        description: 'A regular day of classes.',
       },
       session: {
         label: 'Exam season',
-        short: 'Exams',
-        description: 'Classes hit harder and fatigue stacks faster.',
+        description: 'Classes count more toward fatigue.',
       },
       deadline: {
         label: 'Deadline',
-        short: 'Coffee boost',
-        description: 'Coffee helps more, but the nervous system keeps receipts.',
+        description: 'The estimate gives more weight to workload and coffee.',
       },
       discordNight: {
-        label: 'After a Discord night',
-        short: 'Sleep debt',
-        description: 'Base fatigue rises and survival takes a hit.',
+        label: 'Late night on Discord',
+        description: 'The estimate starts with more fatigue after a late call.',
       },
     },
     results: {
       eyebrow: 'result',
       sleep: 'Sleep',
-      stateColor: 'State color',
-      index: 'Index',
-      animatedScale: 'Animated state scale',
-      activeMode: 'Active mode',
-      pending: 'uncalculated changes',
-      energyBattery: 'Energy battery',
+      stateColor: 'Day outlook',
+      scale: 'Estimated stamina',
+      activeMode: 'Calculated for',
+      pending: 'Inputs changed',
+      energyBattery: 'Energy reserve',
       metrics: {
         energy: {
           label: 'Energy',
-          hint: 'readiness to speak human words in class',
+          hint: 'estimated energy reserve',
         },
         fatigue: {
           label: 'Fatigue',
-          hint: 'the higher it gets, the closer autopilot is',
+          hint: 'based on sleep and workload',
         },
         sleepChance: {
-          label: 'Sleep chance',
-          hint: 'probability of nodding at your notes',
-        },
-        survival: {
-          label: 'Survival',
-          hint: 'overall student resilience index',
+          label: 'Sleepiness',
+          hint: 'how likely you are to feel drowsy',
         },
       },
       tones: {
-        green: 'green',
-        yellow: 'yellow',
-        orange: 'orange',
-        red: 'red',
+        green: 'Light',
+        yellow: 'Manageable',
+        orange: 'Demanding',
+        red: 'Very demanding',
       },
     },
     status: {
-      alive: 'Still alive',
-      coffee: 'Powered by coffee',
-      noCoffee: 'Running on pure willpower',
-      resignation: 'Your body filed a resignation letter',
-      experiment: 'You are not a student, you are an experiment',
+      alive: 'Energy to get through the day',
+      coffee: 'Ease up where you can',
+      noCoffee: 'Today may take some effort',
+      resignation: 'Running low on energy',
+      experiment: 'Time for low-power mode',
     },
     microcopy: {
-      alive: 'There is a real chance to close the day without staring dramatically at the ceiling.',
-      coffee: 'Energy-saving mode is active. Avoid bold plans after the third class.',
-      noCoffee: 'Coffee did not join the shift, so survival is running on sleep, character, and the schedule.',
-      resignation: 'Coffee is holding the facade, but the foundation is asking for academic leave.',
-      resignationNoCoffee: 'The foundation is asking for academic leave, and coffee did not even clock in.',
-      experiment: 'The system recognizes heroism, but recommends sleeping before the next episode of life starts.',
-    },
-    verdicts: {
-      positive: 'AI sees a controlled day: sleep almost beat the schedule, and coffee is an assistant, not a crutch.',
-      positiveNoCoffee: 'AI sees a controlled day: sleep almost beat the schedule, and the body is coping without coffee support.',
-      medium: 'AI detects medium risk: classes are survivable, but the brain may switch to autonomous mode by evening.',
-      mediumNoCoffee: 'AI detects medium risk: classes are survivable, but without coffee the brain may ask for quiet mode earlier.',
-      critical: 'AI detected a critical scenario: the body pretends everything is fine, while the internal charts are already red.',
+      alive: 'The estimate leaves room for your usual plans.',
+      coffee: 'Even with coffee factored in, leave room for a break.',
+      noCoffee: 'Leave time for a break, especially if the day runs long.',
+      resignation: 'The estimated workload is high even with coffee factored in.',
+      resignationNoCoffee: 'The estimated workload is high. Start with what cannot wait.',
+      experiment: 'Keep the essentials and move anything that can wait.',
     },
     ai: {
-      eyebrow: 'AI verdict',
-      title: 'AI assistant panel',
-      subtitle: 'No medical responsibility attached',
-      analyzing: 'Analyzing sleep patterns...',
-      survival: 'Calculating student survival index...',
-      ready: 'Verdict ready',
-      sleep: 'Sleep',
-      coffee: 'Coffee',
-      classes: 'Classes',
-      helped: 'helped',
-      trying: 'trying',
-      noCoffee: 'none',
-      risky: 'risky',
-      tolerable: 'tolerable',
+      title: 'Today’s advice',
+      subtitle: 'Based on your inputs',
+      analyzing: 'Thinking…',
+      writing: 'Writing advice…',
+      ready: 'Advice ready',
     },
     loading: {
-      title: 'AI is counting sleep debt',
-      subtitle: 'Checking coffee, classes, and the will to live.',
+      title: 'Calculating your result',
+      subtitle: 'Taking your sleep and today’s plans into account.',
     },
     units: {
       hour: 'h',
@@ -325,9 +271,11 @@ const timeToMinutes = (time) => {
 };
 
 const formatDuration = (totalMinutes, units) => {
-  const whole = Math.floor(totalMinutes / 60);
+  const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  return `${whole} ${units.hour} ${String(minutes).padStart(2, '0')} ${units.minute}`;
+  if (!hours) return `${minutes} ${units.minute}`;
+  if (!minutes) return `${hours} ${units.hour}`;
+  return `${hours} ${units.hour} ${minutes} ${units.minute}`;
 };
 
 const getInputSignature = ({ sleepTime, wakeTime, classes, coffee, hasWork }, studentMode) =>
@@ -342,7 +290,7 @@ const getTone = (value, inverted = false) => {
       text: 'text-emerald-200',
       bg: 'bg-emerald-400',
       soft: 'bg-emerald-400/[0.12]',
-      border: 'border-emerald-300/25',
+      border: 'border-emerald-300/[0.07]',
       gradient: 'from-emerald-300 via-lime-300 to-teal-300',
       shadow: 'shadow-[0_0_30px_rgba(52,211,153,0.22)]',
     };
@@ -354,7 +302,7 @@ const getTone = (value, inverted = false) => {
       text: 'text-yellow-200',
       bg: 'bg-yellow-300',
       soft: 'bg-yellow-300/[0.12]',
-      border: 'border-yellow-200/25',
+      border: 'border-yellow-200/[0.07]',
       gradient: 'from-yellow-200 via-amber-300 to-lime-300',
       shadow: 'shadow-[0_0_30px_rgba(250,204,21,0.20)]',
     };
@@ -366,7 +314,7 @@ const getTone = (value, inverted = false) => {
       text: 'text-orange-200',
       bg: 'bg-orange-400',
       soft: 'bg-orange-400/[0.12]',
-      border: 'border-orange-300/25',
+      border: 'border-orange-300/[0.07]',
       gradient: 'from-orange-300 via-amber-400 to-red-300',
       shadow: 'shadow-[0_0_30px_rgba(251,146,60,0.22)]',
     };
@@ -377,7 +325,7 @@ const getTone = (value, inverted = false) => {
     text: 'text-red-200',
     bg: 'bg-red-400',
     soft: 'bg-red-400/[0.12]',
-    border: 'border-red-300/25',
+    border: 'border-red-300/[0.07]',
     gradient: 'from-red-300 via-rose-400 to-orange-400',
     shadow: 'shadow-[0_0_30px_rgba(248,113,113,0.25)]',
   };
@@ -388,7 +336,6 @@ const getResultKeys = (survival, coffeeCount) => {
     return {
       statusKey: 'experiment',
       microcopyKey: 'experiment',
-      verdictKey: 'critical',
     };
   }
 
@@ -396,7 +343,6 @@ const getResultKeys = (survival, coffeeCount) => {
     return {
       statusKey: 'resignation',
       microcopyKey: coffeeCount > 0 ? 'resignation' : 'resignationNoCoffee',
-      verdictKey: 'critical',
     };
   }
 
@@ -404,14 +350,12 @@ const getResultKeys = (survival, coffeeCount) => {
     return {
       statusKey: coffeeCount > 0 ? 'coffee' : 'noCoffee',
       microcopyKey: coffeeCount > 0 ? 'coffee' : 'noCoffee',
-      verdictKey: coffeeCount > 0 ? 'medium' : 'mediumNoCoffee',
     };
   }
 
   return {
     statusKey: 'alive',
     microcopyKey: 'alive',
-    verdictKey: coffeeCount > 0 ? 'positive' : 'positiveNoCoffee',
   };
 };
 
@@ -420,7 +364,7 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
   const sleepStart = timeToMinutes(sleepTime);
   let wake = timeToMinutes(wakeTime);
 
-  if (wake <= sleepStart) {
+  if (wake < sleepStart) {
     wake += 24 * 60;
   }
 
@@ -451,7 +395,9 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
     id: `${Date.now()}-${studentMode}-${sleepTime}-${wakeTime}-${classes}-${coffee}-${hasWork}`,
     mode: studentMode,
     inputSignature: getInputSignature({ sleepTime, wakeTime, classes, coffee, hasWork }, studentMode),
+    classes: Number(classes),
     coffeeCount,
+    hasWork,
     sleepMinutes,
     sleepHours,
     energy: Math.round(energy),
@@ -462,39 +408,14 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
   };
 };
 
-function LanguageSwitch({ language, onChange, labels }) {
-  return (
-    <div
-      className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.08] p-1 text-sm text-slate-300 backdrop-blur-xl"
-      role="group"
-      aria-label={labels.language}
-    >
-      <span className="hidden pl-3 text-xs uppercase tracking-[0.18em] text-slate-500 sm:block">{labels.language}</span>
-      {LANGUAGES.map((item) => (
-        <button
-          key={item}
-          type="button"
-          onClick={() => onChange(item)}
-          aria-pressed={language === item}
-          className={`rounded-full px-3 py-2 font-semibold transition duration-300 hover:scale-105 active:scale-95 ${
-            language === item ? 'bg-cyan-300 text-slate-950 shadow-glow' : 'text-slate-400 hover:bg-white/10 hover:text-white'
-          }`}
-        >
-          {item.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function ModeSelector({ mode, onChange, labels }) {
   return (
-    <section className="glass-panel mb-5 p-4 sm:p-5">
+    <section className="glass-panel mode-panel mb-5 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-4">
         <p className="eyebrow">{labels.eyebrow}</p>
         <div className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_22px_rgba(103,232,249,0.85)]" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label={labels.eyebrow}>
+      <div className="student-mode-grid grid gap-2 sm:gap-3" role="group" aria-label={labels.eyebrow}>
         {STUDENT_MODES.map((item) => {
           const isActive = mode === item;
           const modeText = labels[item];
@@ -505,18 +426,15 @@ function ModeSelector({ mode, onChange, labels }) {
               type="button"
               onClick={() => onChange(item)}
               aria-pressed={isActive}
-              className={`group rounded-2xl border p-4 text-left transition duration-300 hover:-translate-y-0.5 hover:scale-[1.01] active:scale-[0.99] ${
+              className={`mode-choice group min-w-0 rounded-2xl border p-3 text-left transition-colors sm:p-4 ${
                 isActive
-                  ? 'border-cyan-200/[0.45] bg-cyan-300/[0.14] shadow-glow'
-                  : 'border-white/10 bg-white/[0.055] hover:border-cyan-200/25 hover:bg-white/[0.08]'
+                  ? 'border-cyan-200/[0.11] bg-cyan-300/[0.14] shadow-glow'
+                  : 'border-white/[0.045] bg-white/[0.055] hover:border-cyan-200/[0.10] hover:bg-white/[0.08]'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold text-white">{modeText.label}</div>
-                  <div className={`mt-1 text-xs uppercase tracking-[0.18em] ${isActive ? 'text-cyan-100' : 'text-slate-500'}`}>
-                    {modeText.short}
-                  </div>
                 </div>
                 <span
                   className={`mt-1 h-2.5 w-2.5 rounded-full transition ${
@@ -524,7 +442,7 @@ function ModeSelector({ mode, onChange, labels }) {
                   }`}
                 />
               </div>
-              <p className="mt-3 text-sm leading-5 text-slate-400">{modeText.description}</p>
+              <p className="mt-2 text-sm leading-5 text-slate-400">{modeText.description}</p>
             </button>
           );
         })}
@@ -537,24 +455,19 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
   const update = (field, value) => onChange({ ...form, [field]: value });
 
   return (
-    <form onSubmit={onSubmit} className="glass-panel p-5 sm:p-6 lg:p-7">
-      <div className="mb-7 flex items-start justify-between gap-4">
-        <div>
-          <p className="eyebrow">{text.eyebrow}</p>
-          <h2 className="mt-2 text-2xl font-semibold text-white">{text.title}</h2>
-        </div>
-        <div className="rounded-full border border-white/10 bg-white/[0.08] px-3 py-1 text-sm text-slate-300">
-          {text.version}
-        </div>
+    <form onSubmit={onSubmit} className="glass-panel sleep-form p-5 sm:p-6 lg:p-7">
+      <div className="mb-7">
+        <p className="eyebrow">{text.eyebrow}</p>
+        <h2 className="mt-2 text-2xl font-semibold text-white">{text.title}</h2>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={text.sleepTime}>
+        <Field label={text.sleepTime} inputId="sleep-time">
           <input
+            id="sleep-time"
             type="time"
             name="sleepTime"
             autoComplete="off"
-            aria-label={text.sleepTime}
             value={form.sleepTime}
             onChange={(event) => update('sleepTime', event.target.value)}
             className="input-control"
@@ -562,12 +475,12 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
           />
         </Field>
 
-        <Field label={text.wakeTime}>
+        <Field label={text.wakeTime} inputId="wake-time">
           <input
+            id="wake-time"
             type="time"
             name="wakeTime"
             autoComplete="off"
-            aria-label={text.wakeTime}
             value={form.wakeTime}
             onChange={(event) => update('wakeTime', event.target.value)}
             className="input-control"
@@ -581,7 +494,6 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
             min={0}
             max={9}
             onChange={(value) => update('classes', value)}
-            suffix={text.classesSuffix}
             label={text.classes}
             labels={text.controls}
           />
@@ -593,14 +505,13 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
             min={0}
             max={10}
             onChange={(value) => update('coffee', value)}
-            suffix={text.coffeeSuffix}
             label={text.coffee}
             labels={text.controls}
           />
         </Field>
       </div>
 
-      <label className="mt-5 flex cursor-pointer items-center justify-between gap-5 rounded-2xl border border-white/10 bg-white/[0.06] p-4 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-200/30 hover:bg-white/10">
+      <label className="mt-5 flex cursor-pointer items-center justify-between gap-5 rounded-2xl border border-white/[0.045] bg-white/[0.06] p-4 transition-colors">
         <span>
           <span className="block font-medium text-white">{text.workTitle}</span>
           <span className="mt-1 block text-sm text-slate-400">{text.workHint}</span>
@@ -610,10 +521,11 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
           name="hasWork"
           checked={form.hasWork}
           onChange={(event) => update('hasWork', event.target.checked)}
-          className="sr-only"
+          className="peer sr-only"
         />
         <span
-          className={`relative h-8 w-14 rounded-full transition duration-300 ${
+          aria-hidden="true"
+          className={`relative h-8 w-14 shrink-0 rounded-full transition duration-300 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-cyan-200 ${
             form.hasWork ? 'bg-cyan-400 shadow-[0_0_24px_rgba(34,211,238,0.3)]' : 'bg-slate-700'
           }`}
         >
@@ -627,55 +539,48 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
 
       <button
         type="submit"
-        disabled={isLoading}
-        className="group mt-7 flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-cyan-300 px-5 py-4 font-semibold text-slate-950 shadow-glow transition duration-300 hover:-translate-y-0.5 hover:scale-[1.01] hover:bg-cyan-200 active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
+        aria-disabled={isLoading}
+        className="calculate-button mt-7 w-full rounded-2xl px-4 py-4 font-semibold"
       >
-        <span className="text-lg transition group-hover:rotate-180" aria-hidden="true">
-          ◐
-        </span>
         {isLoading ? text.submitLoading : isDirty ? text.recalculate : text.submit}
-        <span className="transition group-hover:translate-x-1" aria-hidden="true">
-          →
-        </span>
       </button>
     </form>
   );
 }
 
-function Field({ label, children }) {
+function Field({ label, inputId, children }) {
+  const Label = inputId ? 'label' : 'span';
+
   return (
-    <div className="block">
-      <span className="mb-2 block text-sm font-medium text-slate-300">{label}</span>
+    <div className="min-w-0">
+      <Label htmlFor={inputId} className="mb-2 block text-sm font-medium text-slate-300">{label}</Label>
       {children}
     </div>
   );
 }
 
-function Stepper({ value, min, max, onChange, suffix, label, labels }) {
+function Stepper({ value, min, max, onChange, label, labels }) {
   const decrement = () => onChange(Math.max(min, Number(value) - 1));
   const increment = () => onChange(Math.min(max, Number(value) + 1));
 
   return (
     <div
-      className="flex h-14 items-center justify-between overflow-hidden rounded-2xl border border-white/10 bg-slate-950/[0.45] transition duration-300 hover:border-cyan-200/25 hover:bg-slate-950/[0.58]"
+      className="flex h-14 items-center justify-between overflow-hidden rounded-2xl border border-white/[0.045] bg-slate-950/[0.45] transition duration-300 hover:border-cyan-200/[0.10] hover:bg-slate-950/[0.58]"
       role="group"
       aria-label={label}
     >
-      <button type="button" onClick={decrement} className="step-button" aria-label={labels.decrease}>
+      <button type="button" onClick={decrement} disabled={value <= min} className="step-button" aria-label={labels.decrease}>
         −
       </button>
-      <div className="text-center">
-        <div className="text-xl font-semibold text-white">{value}</div>
-        <div className="text-xs text-slate-500">{suffix}</div>
-      </div>
-      <button type="button" onClick={increment} className="step-button" aria-label={labels.increase}>
+      <output className="px-1 text-center text-xl font-semibold text-white" aria-label={label}>{value}</output>
+      <button type="button" onClick={increment} disabled={value >= max} className="step-button" aria-label={labels.increase}>
         +
       </button>
     </div>
   );
 }
 
-function ResultDashboard({ result, text, units, modeText, isDirty }) {
+function ResultDashboard({ result, text, units, modeText, language, isDirty }) {
   const survivalTone = getTone(result.survival);
   const fatigueTone = getTone(result.fatigue, true);
   const sleepChanceTone = getTone(result.sleepChance, true);
@@ -699,29 +604,22 @@ function ResultDashboard({ result, text, units, modeText, isDirty }) {
       tone: sleepChanceTone,
       hint: text.metrics.sleepChance.hint,
     },
-    {
-      label: text.metrics.survival.label,
-      value: result.survival,
-      tone: survivalTone,
-      hint: text.metrics.survival.hint,
-    },
   ];
 
   return (
-    <section className="space-y-5" aria-live="polite">
+    <section className="results-panel space-y-5">
       <div className={`glass-panel overflow-hidden p-5 sm:p-6 lg:p-7 ${survivalTone.shadow}`}>
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="eyebrow">{text.eyebrow}</p>
-              <span className="rounded-full border border-cyan-200/20 bg-cyan-300/[0.08] px-3 py-1 text-xs font-medium text-cyan-100">
-                {text.activeMode}: {modeText.label}
-              </span>
-              {isDirty && (
-                <span className="rounded-full border border-amber-200/20 bg-amber-300/[0.08] px-3 py-1 text-xs font-medium text-amber-100">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
+          <div className="min-w-0">
+            <div className="result-meta">
+              <div className="result-meta-top">
+                <p className="eyebrow">{text.eyebrow}</p>
+                <span className="result-pending" data-visible={isDirty} aria-hidden={!isDirty}>
+                  <span className="result-pending-dot" />
                   {text.pending}
                 </span>
-              )}
+              </div>
+              <p className="result-mode"><span>{text.activeMode}</span><strong>{modeText.label}</strong></p>
             </div>
             <h2 className="mt-3 text-balance text-3xl font-semibold text-white sm:text-4xl">{text.status[result.statusKey]}</h2>
             <p className="mt-3 max-w-xl text-slate-300">{text.microcopy[result.microcopyKey]}</p>
@@ -729,41 +627,44 @@ function ResultDashboard({ result, text, units, modeText, isDirty }) {
           <EnergyBattery value={result.energy} label={text.energyBattery} />
         </div>
 
-        <div className="mt-7 grid gap-4 sm:grid-cols-3">
+        <div className="mt-7 grid gap-4 sm:grid-cols-2">
           <Stat label={text.sleep} value={formatDuration(result.sleepMinutes, units)} />
           <Stat label={text.stateColor} value={text.tones[survivalTone.name]} accent={survivalTone.text} />
-          <Stat label={text.index} value={`${result.survival}%`} accent={survivalTone.text} />
         </div>
 
         <div className="mt-7">
-          <div className="mb-3 flex items-center justify-between text-sm">
-            <span className="text-slate-400">{text.animatedScale}</span>
-            <span className={survivalTone.text}>{result.survival}%</span>
+          <div className="mb-3 flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-slate-400">{text.scale}</span>
+            <span className={`shrink-0 ${survivalTone.text}`}>{result.survival}%</span>
           </div>
-          <div className="progress-track relative h-4 overflow-hidden rounded-full bg-slate-950/70 ring-1 ring-white/10">
+          <div className="progress-track relative h-4 overflow-hidden rounded-full bg-slate-950/70 ring-1 ring-white/[0.035]"
+            role="meter"
+            aria-label={text.scale}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={result.survival}>
             <div
               className={`progress-fill h-full rounded-full bg-gradient-to-r ${survivalTone.gradient} transition-all duration-700 ease-out`}
               style={{ width: `${result.survival}%` }}
             />
-            <div className="absolute inset-y-0 left-0 w-1/2 animate-scan bg-gradient-to-r from-transparent via-white/[0.35] to-transparent" />
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="result-metrics grid gap-4 sm:grid-cols-2">
         {metrics.map((metric) => (
           <MetricBar key={metric.label} {...metric} />
         ))}
       </div>
 
-      <AiVerdict result={result} text={text.ai} verdicts={text.verdicts} units={units} />
+      <AiVerdict result={result} text={text.ai} language={language} />
     </section>
   );
 }
 
 function Stat({ label, value, accent = 'text-white' }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4 transition duration-300 hover:-translate-y-0.5 hover:bg-white/[0.09]">
+    <div className="rounded-2xl border border-white/[0.045] bg-white/[0.07] p-4">
       <div className="text-sm text-slate-400">{label}</div>
       <div className={`mt-2 text-xl font-semibold ${accent}`}>{value}</div>
     </div>
@@ -773,7 +674,8 @@ function Stat({ label, value, accent = 'text-white' }) {
 function MetricBar({ label, value, tone, hint }) {
   return (
     <article
-      className={`rounded-3xl border ${tone.border} ${tone.soft} p-5 backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:scale-[1.01] ${tone.shadow}`}
+      className={`rounded-3xl border ${tone.border} metric-surface p-5 ${tone.shadow}`}
+      data-tone={tone.name}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -782,7 +684,7 @@ function MetricBar({ label, value, tone, hint }) {
         </div>
         <span className={`text-2xl font-semibold ${tone.text}`}>{value}%</span>
       </div>
-      <div className="progress-track mt-5 h-3 overflow-hidden rounded-full bg-slate-950/[0.65] ring-1 ring-white/10">
+      <div className="progress-track mt-5 h-3 overflow-hidden rounded-full bg-slate-950/[0.65] ring-1 ring-white/[0.035]">
         <div
           className={`progress-fill h-full rounded-full bg-gradient-to-r ${tone.gradient} transition-all duration-700 ease-out`}
           style={{ width: `${value}%` }}
@@ -794,23 +696,23 @@ function MetricBar({ label, value, tone, hint }) {
 
 function EnergyBattery({ value, label }) {
   const tone = getTone(value);
-  const segments = [20, 40, 60, 80, 100];
+  const segments = [0, 20, 40, 60, 80];
 
   return (
-    <div className="w-full max-w-xs rounded-3xl border border-white/10 bg-slate-950/[0.35] p-4 transition duration-300 hover:-translate-y-0.5 hover:bg-slate-950/[0.45]">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="w-full max-w-xs rounded-3xl border border-white/[0.045] bg-slate-950/[0.35] p-4">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
         <span className="text-sm text-slate-400">{label}</span>
         <span className={`font-semibold ${tone.text}`}>{value}%</span>
       </div>
-      <div className="flex items-center gap-2">
-        <div className="grid flex-1 grid-cols-5 gap-1 rounded-2xl border border-white/[0.15] bg-slate-950/80 p-1">
+      <div className="flex items-center gap-2" aria-hidden="true">
+        <div className="grid flex-1 grid-cols-5 gap-1 rounded-2xl border border-white/[0.055] bg-slate-950/80 p-1">
           {segments.map((segment) => (
-            <span
-              key={segment}
-              className={`h-8 rounded-xl transition duration-500 ${
-                value >= segment ? `battery-segment bg-gradient-to-t ${tone.gradient}` : 'bg-white/[0.06]'
-              }`}
-            />
+            <span key={segment} className="h-8 overflow-hidden rounded-xl bg-white/[0.06]">
+              <span
+                className={`block h-full bg-gradient-to-t ${tone.gradient} transition-[width] duration-500`}
+                style={{ width: `${Math.min(100, Math.max(0, (value - segment) * 5))}%` }}
+              />
+            </span>
           ))}
         </div>
         <div className={`h-8 w-2 rounded-r-full ${value > 12 ? tone.bg : 'bg-white/[0.12]'}`} />
@@ -819,109 +721,80 @@ function EnergyBattery({ value, label }) {
   );
 }
 
-function AiVerdict({ result, text, verdicts, units }) {
+function AiVerdict({ result, text, language }) {
   const tone = getTone(result.survival);
-  const fullText = verdicts[result.verdictKey];
-  const [phase, setPhase] = useState('analyzing');
-  const [typedText, setTypedText] = useState('');
+  const advice = getAdvice(result, language);
+  const first = `${advice.sleep} ${advice.schedule.join(' ')}`;
+  const second = `${advice.coffee} ${advice.plan}`;
+  const [reveal, setReveal] = useState({ id: null, progress: -1 });
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let typingInterval;
-    setPhase('analyzing');
-    setTypedText('');
-
-    if (prefersReducedMotion) {
-      setPhase('ready');
-      setTypedText(fullText);
+    const id = result.id;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setReveal({ id, progress: 1 });
       return undefined;
     }
 
-    const phaseTimer = window.setTimeout(() => setPhase('survival'), 580);
-    const typingTimer = window.setTimeout(() => {
-      setPhase('ready');
-      const chars = Array.from(fullText);
-      let index = 0;
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const elapsed = performance.now() - started - 420;
+      if (elapsed < 0) return;
+      const progress = Math.min(1, elapsed / 2100);
+      setReveal({ id, progress });
+      if (progress === 1) window.clearInterval(timer);
+    }, 36);
+    return () => window.clearInterval(timer);
+  }, [result.id]);
 
-      typingInterval = window.setInterval(() => {
-        index += 2;
-        setTypedText(chars.slice(0, index).join(''));
-
-        if (index >= chars.length) {
-          window.clearInterval(typingInterval);
-        }
-      }, 18);
-    }, 1260);
-
-    return () => {
-      window.clearTimeout(phaseTimer);
-      window.clearTimeout(typingTimer);
-      window.clearInterval(typingInterval);
-    };
-  }, [fullText, result.id]);
-
-  const isReady = phase === 'ready';
-  const systemMessage = phase === 'analyzing' ? text.analyzing : phase === 'survival' ? text.survival : text.ready;
+  const progress = reveal.id === result.id ? reveal.progress : -1;
+  const isReady = progress === 1;
+  const visibleLength = Math.floor(Math.max(0, progress) * (first.length + second.length));
+  const writingFirst = progress >= 0 && !isReady && visibleLength < first.length;
 
   return (
     <aside className={`ai-panel glass-panel relative overflow-hidden p-5 sm:p-6 ${tone.shadow}`}>
-      <div className="pointer-events-none absolute inset-0 opacity-70">
-        <div className={`absolute -right-16 -top-16 h-44 w-44 rounded-full ${tone.soft} blur-3xl`} />
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-200/50 to-transparent" />
-        <div className="absolute inset-y-0 left-0 w-1/2 animate-scan bg-gradient-to-r from-transparent via-cyan-100/[0.08] to-transparent" />
-      </div>
-
       <div className="relative flex items-center gap-3">
-        <div className={`grid h-11 w-11 place-items-center rounded-2xl ${tone.soft} ${tone.text} ai-core`}>AI</div>
+        <div className="advice-avatar" aria-hidden="true">
+          AI
+          {!avatarFailed && <img src="/advisor.webp" width="44" height="44" alt="" onError={() => setAvatarFailed(true)} />}
+        </div>
         <div>
-          <p className="eyebrow">{text.eyebrow}</p>
           <h3 className="text-lg font-semibold text-white">{text.title}</h3>
           <p className="mt-1 text-sm text-slate-400">{text.subtitle}</p>
         </div>
       </div>
 
-      <div className="relative mt-5 rounded-2xl border border-white/10 bg-slate-950/[0.42] p-4" aria-live="polite">
-        <div className="mb-4 flex items-center gap-3 text-sm text-slate-300">
-          <span className={`h-2.5 w-2.5 rounded-full ${isReady ? tone.bg : 'bg-cyan-300'} animate-pulseSoft`} />
-          {systemMessage}
+      <div className="advice-content relative mt-5 rounded-2xl p-4">
+        <div className="mb-4 flex min-h-5 items-center gap-3 text-sm text-slate-300" role="status">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${isReady ? tone.bg : 'bg-cyan-300'}`} />
+          <span>{progress < 0 ? text.analyzing : isReady ? text.ready : text.writing}</span>
+          {progress < 0 && <span className="advice-thinking" aria-hidden="true"><i /><i /><i /></span>}
         </div>
-        <p className="min-h-[5.25rem] leading-7 text-slate-200">
-          {isReady ? typedText : <span className="inline-block h-3 w-44 animate-pulse rounded-full bg-white/10" aria-hidden="true" />}
-          {isReady && typedText.length < fullText.length && <span className="ml-0.5 inline-block h-5 w-2 translate-y-1 bg-cyan-200" />}
-        </p>
-      </div>
-
-      <div className="relative mt-5 grid gap-3 sm:grid-cols-3">
-        <MiniPill label={text.sleep} value={formatDuration(result.sleepMinutes, units)} />
-        <MiniPill
-          label={text.coffee}
-          value={result.coffeeCount === 0 ? text.noCoffee : result.energy > 70 ? text.helped : text.trying}
-        />
-        <MiniPill label={text.classes} value={result.sleepChance > 65 ? text.risky : text.tolerable} />
+        <div className="relative leading-7 text-slate-200">
+          <div className={`space-y-3 ${isReady ? '' : 'invisible'}`}>
+            <p>{first}</p>
+            <p>{second}</p>
+          </div>
+          {!isReady && progress >= 0 && (
+            <div className="absolute inset-0 space-y-3" aria-hidden="true">
+              <p>{first.slice(0, visibleLength)}{writingFirst && <span className="advice-caret" />}</p>
+              {!writingFirst && <p>{second.slice(0, Math.max(0, visibleLength - first.length))}<span className="advice-caret" /></p>}
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );
 }
 
-function MiniPill({ label, value }) {
+function LoadingOverlay({ text, visible }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3 transition duration-300 hover:-translate-y-0.5 hover:bg-white/[0.09]">
-      <div className="text-xs uppercase tracking-[0.2em] text-slate-500">{label}</div>
-      <div className="mt-1 font-medium text-slate-100">{value}</div>
-    </div>
-  );
-}
-
-function LoadingOverlay({ text }) {
-  return (
-    <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/[0.72] px-6 backdrop-blur-md" role="status" aria-live="polite">
-      <div className="w-full max-w-sm rounded-3xl border border-white/[0.12] bg-white/10 p-6 text-center shadow-glow">
-        <div className="mx-auto h-16 w-16 rounded-full border-4 border-cyan-300/20 border-t-cyan-200 animate-spin" />
+    <div className="calculation-overlay" data-visible={visible} aria-hidden={!visible} role="status">
+      <div className="calculation-dialog w-full max-w-sm rounded-3xl p-6 text-center">
+        <div className="mx-auto h-12 w-12 rounded-full border-[3px] border-cyan-300/15 border-t-cyan-200 animate-spin" />
         <h2 className="mt-5 text-xl font-semibold text-white">{text.title}</h2>
-        <p className="mt-2 text-sm text-slate-400">{text.subtitle}</p>
-        <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-950/70">
-          <div className="h-full w-1/2 animate-scan rounded-full bg-cyan-200" />
-        </div>
+        <p className="mt-2 text-sm text-slate-300">{text.subtitle}</p>
       </div>
     </div>
   );
@@ -929,6 +802,11 @@ function LoadingOverlay({ text }) {
 
 export default function App() {
   const [language, setLanguage] = useState('ru');
+  const [isSwitchingLanguage, setIsSwitchingLanguage] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState('ru');
+  const requestedLanguage = useRef('ru');
+  const languageTransition = useRef(null);
+  const languageTimerRef = useRef();
   const [studentMode, setStudentMode] = useState('normal');
   const [form, setForm] = useState(INITIAL_FORM);
   const [result, setResult] = useState(() => calculateSleep(INITIAL_FORM, 'normal'));
@@ -938,10 +816,47 @@ export default function App() {
 
   const currentInputSignature = useMemo(() => getInputSignature(form, studentMode), [form, studentMode]);
   const isDirty = currentInputSignature !== result.inputSignature;
-  const ambientTone = useMemo(() => getTone(result.survival), [result.survival]);
+  const ambientTone = useMemo(() => getTone(result.survival).name, [result.survival]);
+
+  const changeLanguage = (nextLanguage) => {
+    if (nextLanguage === requestedLanguage.current) return;
+    requestedLanguage.current = nextLanguage;
+    setSelectedLanguage(nextLanguage);
+    window.clearTimeout(languageTimerRef.current);
+    languageTransition.current?.skipTransition();
+
+    if (nextLanguage === language || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setLanguage(nextLanguage);
+      setIsSwitchingLanguage(false);
+      return;
+    }
+
+    if (typeof document.startViewTransition === 'function') {
+      const root = document.documentElement;
+      root.dataset.languageTransition = 'true';
+      const transition = document.startViewTransition(() => {
+        if (requestedLanguage.current === nextLanguage) flushSync(() => setLanguage(nextLanguage));
+      });
+      languageTransition.current = transition;
+      const clearTransition = () => {
+        if (languageTransition.current !== transition) return;
+        delete root.dataset.languageTransition;
+        languageTransition.current = null;
+      };
+      transition.finished.then(clearTransition, clearTransition);
+      return;
+    }
+
+    setIsSwitchingLanguage(true);
+    languageTimerRef.current = window.setTimeout(() => {
+      setLanguage(nextLanguage);
+      setIsSwitchingLanguage(false);
+    }, 125);
+  };
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (isLoading) return;
     window.clearTimeout(calculationTimerRef.current);
     setIsLoading(true);
 
@@ -951,36 +866,40 @@ export default function App() {
     }, 820);
   };
 
-  useEffect(() => () => window.clearTimeout(calculationTimerRef.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(calculationTimerRef.current);
+    window.clearTimeout(languageTimerRef.current);
+    languageTransition.current?.skipTransition();
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t.meta.title;
+  }, [language, t.meta.title]);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="ambient-blob absolute left-[-12%] top-[-12%] h-80 w-80 rounded-full bg-cyan-400/[0.14] blur-3xl" />
-        <div className="ambient-blob ambient-blob-slow absolute bottom-[-16%] right-[-10%] h-96 w-96 rounded-full bg-rose-400/[0.12] blur-3xl" />
-        <div className={`ambient-blob ambient-blob-mid absolute right-[18%] top-[20%] h-64 w-64 rounded-full ${ambientTone.soft} blur-3xl`} />
-      </div>
+      <AmbientLights tone={ambientTone} />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="eyebrow">{t.meta.product}</p>
-            <h1 className="mt-3 max-w-3xl text-balance text-4xl font-semibold tracking-normal text-white sm:text-5xl lg:text-6xl">
-              {t.meta.title}
-            </h1>
-            <p className="mt-4 max-w-2xl text-pretty text-base leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-            <div className="flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.08] px-4 py-3 text-sm text-slate-300 backdrop-blur-xl">
-              <span className={`h-2.5 w-2.5 rounded-full ${ambientTone.bg} animate-pulseSoft`} />
-              {t.meta.live}
+        <header className="mb-8 sm:mb-10">
+          <div className="mb-6 flex items-center justify-between gap-4 sm:mb-8">
+            <div className="sleep-wordmark">
+              <span className="sleep-wordmark-icon" aria-hidden="true" />
+              Sleep Student
             </div>
-            <LanguageSwitch language={language} onChange={setLanguage} labels={t.meta} />
+            <LanguageSwitch language={language} selectedLanguage={selectedLanguage} onChange={changeLanguage} labels={t.meta} />
+          </div>
+          <div className="locale-content locale-heading" data-switching={isSwitchingLanguage}>
+            <h1 className="sleep-heading">
+              <span>{t.meta.titleLead}</span>{' '}
+              <span className="sleep-heading-accent">{t.meta.titleDetail}</span>
+            </h1>
+            <p className="mt-3 max-w-2xl text-pretty leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
           </div>
         </header>
 
-        <div className="grid flex-1 gap-5 lg:grid-cols-[0.86fr_1.14fr] lg:items-start">
+        <div className="locale-content grid flex-1 gap-5 lg:grid-cols-[0.86fr_1.14fr] lg:items-start" data-switching={isSwitchingLanguage}>
           <div>
             <ModeSelector mode={studentMode} onChange={setStudentMode} labels={t.modes} />
             <SleepForm
@@ -994,7 +913,8 @@ export default function App() {
           </div>
           <ResultDashboard
             result={result}
-            text={{ ...t.results, status: t.status, microcopy: t.microcopy, verdicts: t.verdicts, ai: t.ai }}
+            text={{ ...t.results, status: t.status, microcopy: t.microcopy, ai: t.ai }}
+            language={language}
             units={t.units}
             modeText={t.modes[result.mode]}
             isDirty={isDirty}
@@ -1002,7 +922,7 @@ export default function App() {
         </div>
       </div>
 
-      {isLoading && <LoadingOverlay text={t.loading} />}
+      <LoadingOverlay text={t.loading} visible={isLoading} />
     </main>
   );
 }

@@ -13,7 +13,6 @@ export default {
       animation: {
         float: 'float 7s ease-in-out infinite',
         pulseSoft: 'pulseSoft 2.3s ease-in-out infinite',
-        scan: 'scan 1.15s ease-in-out infinite',
       },
       keyframes: {
         float: {
@@ -23,10 +22,6 @@ export default {
         pulseSoft: {
           '0%, 100%': { opacity: '0.55', transform: 'scale(1)' },
           '50%': { opacity: '1', transform: 'scale(1.025)' },
-        },
-        scan: {
-          '0%': { transform: 'translateX(-110%)' },
-          '100%': { transform: 'translateX(110%)' },
         },
       },
     },
