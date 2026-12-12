@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 
 // Project a fixed set of craters onto the visible hemisphere.
 let seed = 43;
@@ -69,6 +69,12 @@ export function Moon({ hours, language }) {
       {transform:'scale(1)'},
     ], {duration:1050,easing:'ease-out'});
   }
+  // Paint before the browser presents the header, even if visibility callbacks are delayed.
+  useLayoutEffect(() => {
+    const ctx = ref.current.getContext('2d');
+    drawMoon(ctx, 180, 180, 179, target.current);
+  }, []);
+
   useEffect(() => { target.current = hours; }, [hours]);
   useEffect(() => {
     const canvas=ref.current;
@@ -93,7 +99,6 @@ export function Moon({ hours, language }) {
     const observer=new IntersectionObserver(([entry])=>{
       clearInterval(timer);
       if (entry.isIntersecting) {
-        frame();
         timer=setInterval(frame,reduced.matches ? 500 : 50);
       }
     });
@@ -108,8 +113,21 @@ export function Moon({ hours, language }) {
         <ellipse cx="180" cy="90" rx="130" ry="72" strokeDasharray="2 6" opacity=".42"/>
         <circle className="satellite" r="3.5" fill="#befaff"/>
       </g>
-      <path className="stars" fill="#cbffff" d="M66 21l2 9 9 2-9 2-2 9-2-9-9-2 9-2zM296 106l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
-      <path stroke="#bafcff" strokeWidth="3" strokeLinecap="round" strokeDasharray=".1 26 1 43" d="M3 73L318 139M69 158L302 18"/>
+      <g fill="#cbffff">
+        <path className="star" d="M66 21l2 9 9 2-9 2-2 9-2-9-9-2 9-2z"/>
+        <path className="star" d="M296 106l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
+        <g className="star-dust">
+          <circle cx="7" cy="73" r="1.4"/>
+          <circle cx="53" cy="86" r="1.9"/>
+          <circle cx="84" cy="146" r="1.5"/>
+          <circle cx="103" cy="52" r="1.2"/>
+          <circle cx="239" cy="10" r="1.6"/>
+          <circle cx="283" cy="34" r="2"/>
+          <circle cx="332" cy="75" r="1.4"/>
+          <circle cx="265" cy="142" r="1.5"/>
+          <circle cx="321" cy="129" r="1.8"/>
+        </g>
+      </g>
     </svg>
     <button type="button" onClick={spin} aria-label={language==='ru'?'Покрутить Луну':'Spin the Moon'}>
       <canvas ref={ref} width="360" height="360"/>

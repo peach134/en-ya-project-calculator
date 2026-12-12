@@ -8,10 +8,27 @@
 }
 .lunar canvas {animation:moonFloat 7s ease-in-out infinite alternate;pointer-events:none;width:100%;border-radius:50%;box-shadow:0 0 70px #49cee339;transition:transform 1.7s ease-out}
 .lunar .satellite {offset-path:ellipse(162px 51px at 180px 90px);animation:orbit 19s linear infinite}
-.lunar .stars {animation:twinkle 3s ease-in-out infinite alternate}
+.lunar {animation:moonrise 320ms ease-out}
+.lunar .star, .star-dust circle {
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:twinkle 5.7s ease-in-out infinite;
+}
+.lunar .star:nth-child(2) {animation-duration:7.3s;animation-delay:-3.2s}
+.star-dust {opacity:.78}
+.star-dust circle:nth-child(odd) {animation-duration:4.7s;animation-delay:-2.1s}
+.star-dust circle:nth-child(3n) {animation-duration:6.1s;animation-delay:-4s}
+.star-dust circle:nth-child(4n) {animation-duration:8.3s;animation-delay:-1s}
+@keyframes moonrise {from {opacity:.72} to {opacity:1}}
 @keyframes moonFloat {from {translate:0 -3%} to {translate:0 4%}}
 @keyframes orbit {to {offset-distance:100%}}
-@keyframes twinkle {from {opacity:.48} to {opacity:1}}
+@keyframes twinkle {
+  0%, 100% {opacity:.76;transform:scale(.97)}
+  22% {opacity:.93;transform:scale(1.04)}
+  49% {opacity:.59;transform:scale(.92)}
+  68% {opacity:.85;transform:scale(1)}
+  81% {opacity:.72;transform:scale(.96)}
+}
 [data-locale-copy] {transition:opacity 260ms ease-out}
 main[data-translating=true] [data-locale-copy] {opacity:0;transition:opacity 140ms ease-in}
 
