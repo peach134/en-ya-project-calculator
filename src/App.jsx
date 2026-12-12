@@ -1,3 +1,5 @@
+import { Moon } from './Moon';
+import { Share } from './Share';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AmbientLights, LanguageSwitch } from './interaction.jsx';
 import { getAdvice } from './advice.js';
@@ -9,18 +11,18 @@ const translations = {
       title: 'Калькулятор сна студента',
       titleLead: 'Калькулятор',
       titleDetail: 'сна студента',
-      subtitle: 'Прикинь, как сон, пары и кофе повлияют на запас сил сегодня.',
+      subtitle: 'Как сон, пары и кофе повлияют на твой день?',
       language: 'Язык',
     },
     form: {
       eyebrow: 'сон и расписание',
       title: 'Как прошла ночь?',
-      sleepTime: 'Когда лёг спать',
+      sleepTime: 'Лёг спать',
       wakeTime: 'Подъём',
-      classes: 'Количество пар',
+      classes: 'Пар сегодня',
       coffee: 'Чашки кофе',
       workTitle: 'Сегодня есть работа',
-      workHint: 'Смена добавляет нагрузку в расчёте.',
+      workHint: 'Смена увеличит нагрузку.',
       submit: 'Рассчитать состояние',
       recalculate: 'Пересчитать состояние',
       submitLoading: 'Считаем…',
@@ -29,29 +31,26 @@ const translations = {
       eyebrow: 'режим дня',
       normal: {
         label: 'Обычный',
-        description: 'Обычный день с учёбой.',
+        description: 'Обычный учебный день без авралов.',
       },
       session: {
         label: 'Сессия',
-        description: 'Учёба сильнее влияет на усталость.',
+        description: 'Пары утомляют сильнее обычного.',
       },
       deadline: {
         label: 'Дедлайн',
-        description: 'В расчёте выше нагрузка и сильнее эффект кофе.',
+        description: 'Больше дел, сильнее эффект кофе.',
       },
       discordNight: {
         label: 'Ночь в Discord',
-        description: 'После позднего созвона расчёт учитывает больше усталости.',
+        description: 'Ночной созвон добавляет усталости.',
       },
     },
     results: {
       eyebrow: 'результат',
       sleep: 'Сон',
-      stateColor: 'Оценка дня',
-      scale: 'Ресурс на день',
-      activeMode: 'Режим расчёта',
-      pending: 'Данные изменились',
-      energyBattery: 'Запас энергии',
+      scale: 'Запас сил',
+      pending: 'Обнови расчёт',
       metrics: {
         energy: {
           label: 'Энергия',
@@ -66,19 +65,13 @@ const translations = {
           hint: 'насколько может клонить в сон',
         },
       },
-      tones: {
-        green: 'Лёгкий',
-        yellow: 'Умеренный',
-        orange: 'Тяжёлый',
-        red: 'Очень тяжёлый',
-      },
     },
     status: {
       alive: 'Сил на день должно хватить',
       coffee: 'Лучше сбавить темп',
       noCoffee: 'День потребует усилий',
       resignation: 'Запас сил на исходе',
-      experiment: 'Пора в режим энергосбережения',
+      experiment: 'Время беречь силы',
     },
     microcopy: {
       alive: 'По расчёту у тебя есть запас на обычные дела.',
@@ -113,7 +106,7 @@ const translations = {
       title: 'Student Sleep Calculator',
       titleLead: 'Student Sleep',
       titleDetail: 'Calculator',
-      subtitle: 'Estimate how sleep, classes and coffee might affect your energy today.',
+      subtitle: 'How will sleep, classes and coffee affect your day?',
       language: 'Language',
     },
     form: {
@@ -124,7 +117,7 @@ const translations = {
       classes: 'Classes today',
       coffee: 'Cups of coffee',
       workTitle: 'Work shift today',
-      workHint: 'A shift adds to the day’s workload.',
+      workHint: 'A shift adds to your workload.',
       submit: 'Calculate',
       recalculate: 'Recalculate',
       submitLoading: 'Calculating…',
@@ -141,21 +134,18 @@ const translations = {
       },
       deadline: {
         label: 'Deadline',
-        description: 'The estimate gives more weight to workload and coffee.',
+        description: 'More pressure, stronger coffee boost.',
       },
       discordNight: {
-        label: 'Late night on Discord',
-        description: 'The estimate starts with more fatigue after a late call.',
+        label: 'Discord night',
+        description: 'Late calls add to your fatigue.',
       },
     },
     results: {
       eyebrow: 'result',
       sleep: 'Sleep',
-      stateColor: 'Day outlook',
-      scale: 'Estimated stamina',
-      activeMode: 'Calculated for',
-      pending: 'Inputs changed',
-      energyBattery: 'Energy reserve',
+      scale: 'Stamina',
+      pending: 'Recalculate',
       metrics: {
         energy: {
           label: 'Energy',
@@ -169,12 +159,6 @@ const translations = {
           label: 'Sleepiness',
           hint: 'how likely you are to feel drowsy',
         },
-      },
-      tones: {
-        green: 'Light',
-        yellow: 'Manageable',
-        orange: 'Demanding',
-        red: 'Very demanding',
       },
     },
     status: {
@@ -398,12 +382,21 @@ const calculateSleep = ({ sleepTime, wakeTime, classes, coffee, hasWork }, stude
   };
 };
 
+function ModeIcon({mode}) {
+  const paths = {
+    normal: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>,
+    session: <path d="M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/>,
+    deadline: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></>,
+    discordNight: <path d="M3 16v-4a9 9 0 0 1 18 0v4M3 14q0-2 2-2h2v8H5q-2 0-2-2zm18 0q0-2-2-2h-2v8h2q2 0 2-2z"/>,
+  };
+  return <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[mode]}</svg>;
+}
+
 function ModeSelector({ mode, onChange, labels }) {
   return (
     <section className="glass-panel mode-panel mb-5 p-4 sm:p-5" data-locale-position>
       <div className="mb-4 flex items-center justify-between gap-4">
         <p className="eyebrow" data-locale-copy>{labels.eyebrow}</p>
-        <div className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_22px_rgba(103,232,249,0.85)]" />
       </div>
       <div className="student-mode-grid grid gap-2 sm:gap-3" role="group" aria-label={labels.eyebrow}>
         {STUDENT_MODES.map((item) => {
@@ -422,21 +415,13 @@ function ModeSelector({ mode, onChange, labels }) {
                   : 'border-white/[0.045] bg-white/[0.055] hover:border-cyan-200/[0.10] hover:bg-white/[0.08]'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-semibold text-white" data-locale-copy>{modeText.label}</div>
-                </div>
-                <span
-                  className={`mt-1 h-2.5 w-2.5 rounded-full transition ${
-                    isActive ? 'bg-cyan-200 shadow-[0_0_18px_rgba(103,232,249,0.75)]' : 'bg-white/[0.15] group-hover:bg-cyan-200/60'
-                  }`}
-                />
-              </div>
-              <p className="mt-2 text-sm leading-5 text-slate-400">{modeText.description}</p>
+              <ModeIcon mode={item} />
+              <span data-locale-copy>{modeText.label}</span>
             </button>
           );
         })}
       </div>
+      <p className="mode-description" aria-live="polite" data-locale-copy>{labels[mode].description}</p>
     </section>
   );
 }
@@ -451,7 +436,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         <h2 className="mt-2 text-2xl font-semibold text-white">{text.title}</h2>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <Field label={text.sleepTime} inputId="sleep-time">
           <input
             id="sleep-time"
@@ -502,7 +487,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
       </div>
 
       <label className="mt-5 flex cursor-pointer items-center justify-between gap-5 rounded-2xl border border-white/[0.045] bg-white/[0.06] p-4 transition-colors">
-        <span>
+        <span data-locale-copy>
           <span className="block font-medium text-white">{text.workTitle}</span>
           <span className="mt-1 block text-sm text-slate-400">{text.workHint}</span>
         </span>
@@ -532,7 +517,7 @@ function SleepForm({ form, onChange, onSubmit, isLoading, isDirty, text }) {
         aria-disabled={isLoading}
         className="calculate-button mt-7 w-full rounded-2xl px-4 py-4 font-semibold"
       >
-        {isLoading ? text.submitLoading : isDirty ? text.recalculate : text.submit}
+        <span data-locale-copy>{isLoading ? text.submitLoading : isDirty ? text.recalculate : text.submit}</span>
       </button>
     </form>
   );
@@ -543,7 +528,7 @@ function Field({ label, inputId, children }) {
 
   return (
     <div className="min-w-0">
-      <Label htmlFor={inputId} className="mb-2 block text-sm font-medium text-slate-300">{label}</Label>
+      <Label data-locale-copy htmlFor={inputId} className="mb-2 block text-sm font-medium text-slate-300">{label}</Label>
       {children}
     </div>
   );
@@ -597,118 +582,81 @@ function ResultDashboard({ result, text, units, modeText, language, isDirty }) {
   ];
 
   return (
-    <section className="results-panel space-y-5">
-      <div className={`glass-panel overflow-hidden p-5 sm:p-6 lg:p-7 ${survivalTone.shadow}`} data-locale-position>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
-          <div className="min-w-0">
-            <div className="result-meta" data-locale-copy>
-              <div className="result-meta-top">
-                <p className="eyebrow">{text.eyebrow}</p>
-                <span className="result-pending" data-visible={isDirty} aria-hidden={!isDirty}>
-                  <span className="result-pending-dot" />
-                  {text.pending}
-                </span>
+    <section className="results-panel" id="results" tabIndex={-1}>
+      <div className="glass-panel report" data-locale-position>
+        <div className="result-meta-top" data-locale-copy>
+          <p className="eyebrow">{text.eyebrow}</p>
+          <span className="result-pending" data-visible={isDirty} aria-hidden={!isDirty}>
+            <span className="result-pending-dot" />{text.pending}
+          </span>
+        </div>
+        <div className="summary">
+          <div className={`dial ${survivalTone.text}`}>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="53" stroke="#ffffff10" />
+              <circle cx="60" cy="60" r="53" pathLength="100" stroke="currentColor"
+                strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100-result.survival} />
+            </svg>
+            <strong><Percent value={result.survival}/></strong>
+            <span data-locale-copy>{text.scale}</span>
+          </div>
+          <h2 data-locale-copy>{text.status[result.statusKey]}</h2>
+          <p data-locale-copy>{text.microcopy[result.microcopyKey]}</p>
+        </div>
+        <div className="report-details">
+          <span><span data-locale-copy>{text.sleep}</span><strong data-locale-copy>{formatDuration(result.sleepMinutes, units)}</strong></span>
+          <span><span data-locale-copy>{language==='ru'?'Режим':'Mode'}</span><strong data-locale-copy>{modeText.label}</strong></span>
+        </div>
+        <div className="result-metrics">
+          {metrics.map(({label,value,tone,hint},index) => (
+            <article key={index} title={hint} style={{'--delay':index*90+'ms'}}>
+              <h3 data-locale-copy>{label}</h3>
+              <div className="progress-track">
+                <div className={`progress-fill bg-gradient-to-r ${tone.gradient}`} style={{width:value+'%'}}/>
               </div>
-              <p className="result-mode"><span>{text.activeMode}</span><strong>{modeText.label}</strong></p>
-            </div>
-            <h2 className="mt-3 text-balance text-3xl font-semibold text-white sm:text-4xl" data-locale-copy>{text.status[result.statusKey]}</h2>
-            <p className="mt-3 max-w-xl text-slate-300">{text.microcopy[result.microcopyKey]}</p>
-          </div>
-          <EnergyBattery value={result.energy} label={text.energyBattery} />
+              <strong className={tone.text}><Percent value={value} delay={index*90}/></strong>
+            </article>
+          ))}
         </div>
-
-        <div className="mt-7 grid gap-4 sm:grid-cols-2">
-          <Stat label={text.sleep} value={formatDuration(result.sleepMinutes, units)} />
-          <Stat label={text.stateColor} value={text.tones[survivalTone.name]} accent={survivalTone.text} />
-        </div>
-
-        <div className="mt-7">
-          <div className="mb-3 flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-slate-400">{text.scale}</span>
-            <span className={`shrink-0 ${survivalTone.text}`}>{result.survival}%</span>
-          </div>
-          <div className="progress-track relative h-4 overflow-hidden rounded-full bg-slate-950/70 ring-1 ring-white/[0.035]"
-            role="meter"
-            aria-label={text.scale}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={result.survival}>
-            <div
-              className={`progress-fill h-full rounded-full bg-gradient-to-r ${survivalTone.gradient} transition-all duration-700 ease-out`}
-              style={{ width: `${result.survival}%` }}
-            />
-          </div>
+        <div className="report-actions">
+          <Share result={result} duration={formatDuration(result.sleepMinutes,units)} mode={modeText.label} language={language}/>
+          <button className="edit-input" onClick={()=>jumpTo('inputs')}><span data-locale-copy>{language==='ru'?'Изменить':'Edit'}</span></button>
         </div>
       </div>
-
-      <div className="result-metrics grid gap-4 sm:grid-cols-2" data-locale-position>
-        {metrics.map((metric) => (
-          <MetricBar key={metric.label} {...metric} />
-        ))}
-      </div>
-
       <AiVerdict result={result} text={text.ai} language={language} />
     </section>
   );
 }
 
-function Stat({ label, value, accent = 'text-white' }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.045] bg-white/[0.07] p-4">
-      <div className="text-sm text-slate-400">{label}</div>
-      <div className={`mt-2 text-xl font-semibold ${accent}`}>{value}</div>
-    </div>
-  );
+function jumpTo(id) {
+  const element=document.getElementById(id);
+  element.focus({preventScroll:true});
+  element.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
-function MetricBar({ label, value, tone, hint }) {
-  return (
-    <article
-      className={`rounded-3xl border ${tone.border} metric-surface p-5 ${tone.shadow}`}
-      data-tone={tone.name}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold text-white">{label}</h3>
-          <p className="mt-1 text-sm leading-5 text-slate-400">{hint}</p>
-        </div>
-        <span className={`text-2xl font-semibold ${tone.text}`}>{value}%</span>
-      </div>
-      <div className="progress-track mt-5 h-3 overflow-hidden rounded-full bg-slate-950/[0.65] ring-1 ring-white/[0.035]">
-        <div
-          className={`progress-fill h-full rounded-full bg-gradient-to-r ${tone.gradient} transition-all duration-700 ease-out`}
-          style={{ width: `${value}%` }}
-        />
-      </div>
-    </article>
-  );
-}
-
-function EnergyBattery({ value, label }) {
-  const tone = getTone(value);
-  const segments = [0, 20, 40, 60, 80];
-
-  return (
-    <div className="w-full max-w-xs rounded-3xl border border-white/[0.045] bg-slate-950/[0.35] p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
-        <span className="text-sm text-slate-400">{label}</span>
-        <span className={`font-semibold ${tone.text}`}>{value}%</span>
-      </div>
-      <div className="flex items-center gap-2" aria-hidden="true">
-        <div className="grid flex-1 grid-cols-5 gap-1 rounded-2xl border border-white/[0.055] bg-slate-950/80 p-1">
-          {segments.map((segment) => (
-            <span key={segment} className="h-8 overflow-hidden rounded-xl bg-white/[0.06]">
-              <span
-                className={`block h-full bg-gradient-to-t ${tone.gradient} transition-[width] duration-500`}
-                style={{ width: `${Math.min(100, Math.max(0, (value - segment) * 5))}%` }}
-              />
-            </span>
-          ))}
-        </div>
-        <div className={`h-8 w-2 rounded-r-full ${value > 12 ? tone.bg : 'bg-white/[0.12]'}`} />
-      </div>
-    </div>
-  );
+function Percent({value,delay=0}) {
+  const [shown,setShown]=useState(value);
+  const current=useRef(value);
+  useEffect(()=>{
+    const from=current.current;
+    if (from===value) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      current.current=value;
+      setShown(value);
+      return;
+    }
+    const start=performance.now()+delay;
+    let frame;
+    function tick(time) {
+      const t=Math.max(0,Math.min(1,(time-start)/700));
+      current.current=Math.round(value+(from-value)*(1-t)**3);
+      setShown(current.current);
+      if(t<1) frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
+    return ()=>cancelAnimationFrame(frame);
+  },[value,delay]);
+  return <span aria-label={value+'%'}>{shown}%</span>;
 }
 
 function AiVerdict({ result, text, language }) {
@@ -745,13 +693,13 @@ function AiVerdict({ result, text, language }) {
   const writingFirst = progress >= 0 && !isReady && visibleLength < first.length;
 
   return (
-    <aside className={`ai-panel glass-panel relative overflow-hidden p-5 sm:p-6 ${tone.shadow}`} data-locale-position>
+    <aside className="ai-panel glass-panel relative overflow-hidden p-5 sm:p-6" data-locale-position>
       <div className="relative flex items-center gap-3">
-        <div className="advice-avatar" aria-hidden="true">
+        <div className="advice-avatar" data-writing={!isReady} aria-hidden="true">
           AI
           {!avatarFailed && <img src="/advisor.webp" width="44" height="44" alt="" onError={() => setAvatarFailed(true)} />}
         </div>
-        <div>
+        <div data-locale-copy>
           <h3 className="text-lg font-semibold text-white">{text.title}</h3>
           <p className="mt-1 text-sm text-slate-400">{text.subtitle}</p>
         </div>
@@ -760,10 +708,10 @@ function AiVerdict({ result, text, language }) {
       <div className="advice-content relative mt-5 rounded-2xl p-4">
         <div className="mb-4 flex min-h-5 items-center gap-3 text-sm text-slate-300" role="status">
           <span className={`h-2 w-2 shrink-0 rounded-full ${isReady ? tone.bg : 'bg-cyan-300'}`} />
-          <span>{progress < 0 ? text.analyzing : isReady ? text.ready : text.writing}</span>
+          <span data-locale-copy>{progress < 0 ? text.analyzing : isReady ? text.ready : text.writing}</span>
           {progress < 0 && <span className="advice-thinking" aria-hidden="true"><i /><i /><i /></span>}
         </div>
-        <div className="relative leading-7 text-slate-200">
+        <div data-locale-copy className="relative leading-7 text-slate-200">
           <div className={`space-y-3 ${isReady ? '' : 'invisible'}`}>
             <p>{first}</p>
             <p>{second}</p>
@@ -795,6 +743,7 @@ function LoadingOverlay({ text, visible }) {
 export default function App() {
   const [initialSession] = useState(readSession);
   const [language, setLanguage] = useState(initialSession.language);
+  const [selectedLanguage, setSelectedLanguage] = useState(initialSession.language);
   const [studentMode, setStudentMode] = useState(initialSession.studentMode);
   const [form, setForm] = useState(initialSession.form);
   const [calculation, setCalculation] = useState(initialSession.calculation);
@@ -810,16 +759,20 @@ export default function App() {
   const isDirty = currentInputSignature !== result.inputSignature;
   const ambientTone = useMemo(() => getTone(result.survival).name, [result.survival]);
 
-  const changeLanguage = (nextLanguage) => {
-    if (language === nextLanguage) return;
-    const motionEnabled = typeof page.current.animate === 'function'
-      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    previousPositions.current = motionEnabled
-      ? [...page.current.querySelectorAll('[data-locale-position]')].map((element) => [element, element.getBoundingClientRect().top])
-      : null;
-    setLanguage(nextLanguage);
-  };
+  // Move the switch immediately. Swap the copy only after the outgoing text fades.
+  useLayoutEffect(() => {
+    if (selectedLanguage === language) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setLanguage(selectedLanguage);
+      return;
+    }
+    const timer = setTimeout(() => {
+      previousPositions.current = [...page.current.querySelectorAll('[data-locale-position]')]
+        .map(element => [element, element.getBoundingClientRect().top]);
+      setLanguage(selectedLanguage);
+    }, 140);
+    return () => clearTimeout(timer);
+  }, [selectedLanguage, language]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -830,6 +783,7 @@ export default function App() {
     calculationTimerRef.current = window.setTimeout(() => {
       setCalculation({ form, mode: studentMode });
       setIsLoading(false);
+      if (matchMedia('(max-width: 1023px)').matches) requestAnimationFrame(()=>jumpTo('results'));
     }, 820);
   };
 
@@ -858,17 +812,14 @@ export default function App() {
       ], timing));
     });
 
-    page.current.querySelectorAll('[data-locale-copy]').forEach((element) => {
-      localeAnimations.current.push(element.animate([{ opacity: 0.78 }, { opacity: 1 }], timing));
-    });
   }, [language, t.meta.title]);
 
   useLayoutEffect(() => {
-    saveSession({ language, studentMode, form, calculation });
-  }, [language, studentMode, form, calculation]);
+    saveSession({ language: selectedLanguage, studentMode, form, calculation });
+  }, [selectedLanguage, studentMode, form, calculation]);
 
   return (
-    <main ref={page} className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+    <main ref={page} data-translating={selectedLanguage !== language} className="relative min-h-screen overflow-hidden bg-slate-950 text-slate-100">
       <AmbientLights tone={ambientTone} />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -878,19 +829,20 @@ export default function App() {
               <span className="sleep-wordmark-icon" aria-hidden="true" />
               Sleep Student
             </div>
-            <LanguageSwitch language={language} onChange={changeLanguage} labels={t.meta} />
+            <LanguageSwitch language={selectedLanguage} onChange={setSelectedLanguage} labels={t.meta} />
           </div>
-          <div data-locale-copy>
-            <h1 className="sleep-heading">
+          <div className="hero">
+            <Moon hours={result.sleepHours} language={language}/>
+            <h1 data-locale-copy className="sleep-heading">
               <span>{t.meta.titleLead}</span>{' '}
               <span className="sleep-heading-accent">{t.meta.titleDetail}</span>
             </h1>
-            <p className="mt-3 max-w-2xl text-pretty leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
+            <p data-locale-copy className="mt-3 max-w-2xl text-pretty leading-7 text-slate-300 sm:text-lg">{t.meta.subtitle}</p>
           </div>
         </header>
 
         <div className="grid flex-1 gap-5 lg:grid-cols-[0.86fr_1.14fr] lg:items-start">
-          <div>
+          <div id="inputs" tabIndex={-1}>
             <ModeSelector mode={studentMode} onChange={setStudentMode} labels={t.modes} />
             <SleepForm
               form={form}

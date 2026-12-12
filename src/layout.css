@@ -1,0 +1,126 @@
+.hero {position:relative}
+.sleep-heading {letter-spacing:-.018em;font-size:clamp(22px,5.75vw,57px)}
+.hero p {max-width:62%;color:#bccbde}
+.lunar {position:absolute;width:min(34%,410px);right:5%;top:48%;transform:translateY(-50%);pointer-events:none}
+.lunar button {
+  position:absolute; inset:5% auto auto 27.5%; width:45%; border-radius:50%;
+  pointer-events:auto;
+}
+.lunar canvas {animation:moonFloat 7s ease-in-out infinite alternate;pointer-events:none;width:100%;border-radius:50%;box-shadow:0 0 70px #49cee339;transition:transform 1.7s ease-out}
+.lunar .satellite {offset-path:ellipse(162px 51px at 180px 90px);animation:orbit 19s linear infinite}
+.lunar .stars {animation:twinkle 3s ease-in-out infinite alternate}
+@keyframes moonFloat {from {translate:0 -3%} to {translate:0 4%}}
+@keyframes orbit {to {offset-distance:100%}}
+@keyframes twinkle {from {opacity:.48} to {opacity:1}}
+[data-locale-copy] {transition:opacity 260ms ease-out}
+main[data-translating=true] [data-locale-copy] {opacity:0;transition:opacity 140ms ease-in}
+
+.ambient-blob-mid {transition:background-color 1.4s;border-radius:50%;mask-image:radial-gradient(black,transparent 70%);background:var(--orb-color)}
+#inputs,#results {scroll-margin-top:16px;outline:none}
+.student-mode-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.mode-choice {display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.25;color:#e5eafa;min-height:60px}
+.mode-choice svg {flex:none;color:#b1bbd1}
+.mode-choice[aria-pressed=true] {color:#b4faff;background:#1a3b4b;border-color:#7be3ee44}
+.mode-choice[aria-pressed=true] svg {color:#8de7e9;animation:selectMode .45s ease-out}
+.mode-description {font-size:14px;color:#b6c4d7;margin-top:14px;line-height:20px}
+button,a {touch-action:manipulation}
+button:active:enabled:not(.calculate-button,.language-switch button) {filter:brightness(1.2)}
+.report {padding:20px 28px 24px}
+.mode-panel>div:first-child {min-height:1.75rem;margin-bottom:10px}
+.summary {display:grid;grid-template-columns:1fr clamp(150px,13vw,185px);align-items:center;column-gap:18px;margin:12px 0 20px}
+.summary h2 {align-self:end;font-size:clamp(26px,2.38vw,36px);font-weight:600;line-height:1.14;text-wrap:balance;color:#f5f8ff}
+.summary p {align-self:start;margin-top:10px;color:#bcc8db;text-wrap:pretty}
+.dial {position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;aspect-ratio:1;grid-area:1/2/3/3;transition:color .6s}
+.dial svg {position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke-width:6}
+.dial circle {transition:stroke-dashoffset .7s ease-out}
+.dial strong {font-size:clamp(34px,3vw,46px);line-height:1.12;letter-spacing:-.04em}
+.dial>span {font-size:14px;color:#cad5e6}
+.report strong {font-weight:600;font-variant-numeric:tabular-nums}
+.report-details {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.report-details>span {border-radius:16px;background:#ffffff0a;padding:12px 16px;color:#b8c5da;font-size:14px}
+.report-details strong {display:block;color:white;font-size:18px;margin-top:3px}
+.result-metrics {display:grid;gap:14px;margin:24px 0}
+.result-metrics article {display:grid;align-items:center;grid-template-columns:7rem 1fr 3.6rem;gap:16px}
+.result-metrics strong {text-align:right;font-size:20px}
+.progress-track {background:#080e20;height:9px;border-radius:8px}
+.progress-fill {height:100%;border-radius:inherit;transition:width .7s ease-out var(--delay)}
+.report-actions,.share-trigger,.edit-input {display:flex;align-items:center;justify-content:center;gap:9px}
+.report-actions button,.share-dialog button,.share-dialog a {background:#8de7e912;color:#9beaf2;min-height:46px;font-weight:600;font-size:15px;border-radius:14px;padding:0 12px}
+.share-trigger {flex:1}
+.report-actions .edit-input {min-width:6rem;background:#ffffff09;color:#d4e0ed}
+.report-actions button:hover,.share-dialog button:hover,.share-dialog a:hover {background:#80dce524}
+.share-dialog {background:#151a2a;border-radius:22px;color:white;margin:auto;max-height:94dvh}
+.share-dialog::backdrop {background:#010716de}
+.share-dialog>div {display:grid;gap:8px;padding:14px}
+.share-dialog canvas {width:min(72vw,34vh,360px);border-radius:14px;margin:auto}
+.share-dialog a {display:grid;place-items:center}
+.ai-panel {margin-top:20px}
+.ai-panel .text-slate-400,.sleep-form .text-slate-400 {color:#b0bdd2}
+.advice-avatar[data-writing=true] img {animation:thinkingOrb 1.6s ease-in-out infinite alternate}
+@keyframes thinkingOrb {to{transform:rotate(70deg) scale(1.18);filter:brightness(1.45)}}
+@keyframes selectMode {50%{transform:rotate(-14deg) scale(1.16)}}
+@media(min-width:1024px){
+  .edit-input {display:none}
+  .mode-choice {padding:12px;min-height:66px}
+  .hero p {max-width:65%}
+}
+@media(max-width:1023px){
+  main>div.max-w-7xl {max-width:740px}
+  .lunar {right:0}
+}
+@media(max-width:639px){
+  main>div.max-w-7xl {padding:14px 14px 28px}
+  header.mb-8 {margin-bottom:18px}
+  header>div:first-child {margin-bottom:14px}
+  .sleep-heading {font-size:clamp(20px,6.65vw,38px)}
+  .hero p {font-size:14px;line-height:20px;max-width:100%;min-height:40px;margin-top:10px;text-wrap:balance}
+  .lunar {top:7.6vw;width:35%;right:-2%}
+  .glass-panel {border-radius:22px;padding:16px}
+  .mode-panel {margin-bottom:12px}
+  .mode-panel>div:first-child {margin-bottom:10px}
+  .mode-choice {padding:8px;gap:6px;min-height:50px;border-radius:13px;font-size:14px;text-align:left}
+  .mode-choice svg {width:18px}
+  .mode-description {margin-top:10px;font-size:13px;line-height:18px}
+  .sleep-form>div:first-child {margin-bottom:14px}
+  .sleep-form h2 {font-size:20px;line-height:26px;margin-top:4px}
+  .sleep-form .grid.grid-cols-2 {gap:12px 10px}
+  .sleep-form .mb-2 {margin-bottom:5px;font-size:13px}
+  .sleep-form [role=group],.input-control {height:48px;border-radius:13px}
+  .input-control {padding:0 8px;font-size:16px;max-width:100%;appearance:none}
+  .input-control::-webkit-date-and-time-value {text-align:center;margin:0}
+  .step-button {width:44px;flex-shrink:0}
+  .sleep-form output {font-size:17px;padding:0}
+  .sleep-form>label {margin-top:14px;padding:10px 12px;font-size:15px;gap:8px}
+  .sleep-form>label .text-sm {font-size:12px;line-height:16px}
+  .calculate-button {margin-top:14px;min-height:50px;padding:12px}
+  .summary {grid-template-columns:1fr 108px;gap:10px;margin:8px 0 14px}
+  .summary h2 {align-self:center;font-size:clamp(20px,5.6vw,27px);overflow-wrap:anywhere}
+  .summary p {grid-column:1/-1;font-size:14px;margin:0;min-height:42px}
+  .dial {grid-row:1}
+  .dial strong {font-size:27px}
+  .dial>span {font-size:11px}
+  .report-details>span {padding:9px 10px;font-size:12px;border-radius:12px}
+  .report-details strong {font-size:14px}
+  .result-metrics {margin:16px 0;gap:10px}
+  .result-metrics article {grid-template-columns:5.7rem 1fr 3rem;gap:10px;font-size:14px}
+  .result-metrics strong {font-size:17px}
+  .report-actions button {font-size:13px;padding:0 8px;gap:6px}
+  .ai-panel {margin-top:12px}
+  .advice-content {padding:12px;margin-top:14px}
+  .advice-content .leading-7 {line-height:1.55;font-size:15px}
+}
+@media(max-width:370px){
+  main>div.max-w-7xl {padding-inline:10px}
+  .glass-panel {padding:12px}
+  .mode-choice {font-size:13px}
+  .input-control {padding:0 4px}
+  .report-actions {flex-wrap:wrap}
+  .report-actions button {font-size:12px}
+  .report-actions .edit-input {min-width:76px}
+  .summary {grid-template-columns:1fr 92px}
+  .dial strong {font-size:24px}
+  .dial>span {font-size:10px}
+}
+@media(prefers-reduced-motion: reduce){
+  *,*::before,*::after {animation:none!important;transition:none!important}
+}

@@ -195,11 +195,6 @@ html[data-display-font='fallback'] .sleep-wordmark {
   cursor: grabbing;
 }
 
-.result-meta {
-  display: grid;
-  gap: 0.35rem;
-}
-
 .result-meta-top {
   display: flex;
   min-height: 1.75rem;
@@ -207,21 +202,6 @@ html[data-display-font='fallback'] .sleep-wordmark {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-}
-
-.result-mode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.12rem 0.45rem;
-  color: #a6b0c5;
-  font-size: 0.78rem;
-  line-height: 1.15rem;
-}
-
-.result-mode strong {
-  color: #d9e8f4;
-  font-weight: 600;
 }
 
 .result-pending {
@@ -267,19 +247,6 @@ html[data-display-font='fallback'] .sleep-wordmark {
   .calculate-button:hover:not([aria-disabled='true']) { background-color: #95eff4; }
   .calculate-button:active:not([aria-disabled='true']) { background-color: #56d3df; }
 }
-
-@media (min-width: 360px) {
-  .student-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-@media (min-width: 640px) {
-  .result-metrics > :last-child { grid-column: 1 / -1; }
-}
-
-.metric-surface[data-tone='green'] { background: #10232c; }
-.metric-surface[data-tone='yellow'] { background: #252521; }
-.metric-surface[data-tone='orange'] { background: #2b231f; }
-.metric-surface[data-tone='red'] { background: #2b2028; }
 
 .advice-avatar {
   position: relative;
